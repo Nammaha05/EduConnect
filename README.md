@@ -1,4 +1,5 @@
-Edu Connect 🎓✨
+#Edu Connect 🎓✨
+
 For Students, By Students. A modern, all-in-one platform for collaborative learning, combining the best of community forums and real-time chat.
 
 🚀 About The Project
