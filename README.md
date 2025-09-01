@@ -1,70 +1,82 @@
-# Getting Started with Create React App
+#Edu Connect 🎓✨
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+For Students, By Students. A modern, all-in-one platform for collaborative learning, combining the best of community forums and real-time chat.
 
-## Available Scripts
+🚀 About The Project
+Edu Connect is a web application designed to be the ultimate digital hub for university students. Traditional learning can be isolating, and finding the right people to study with can be a challenge. Edu Connect solves this by blending the community-driven, topic-based structure of Reddit with the real-time voice and text communication of Discord.
 
-In the project directory, you can run:
+Students can create and join Communities for any subject, from "CS101 - Intro to Programming" to "History of Ancient Rome." Within these communities, they can create posts, share resources, ask questions, and, most importantly, spin up Study Rooms for live voice and text chat sessions.
 
-### `npm start`
+Our goal is to create a focused, engaging, and powerful tool that makes collaborative learning seamless and effective.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+Built With
+This project is built with a modern, scalable tech stack, perfect for creating a dynamic user experience.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Frontend:
 
-### `npm test`
+React.js
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Tailwind CSS
 
-### `npm run build`
+Framer Motion for animations
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+React Router DOM for navigation
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Backend & Database:
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Firebase (for Authentication, Firestore Database, and more)
 
-### `npm run eject`
+✨ Key Features
+👥 Communities: Create or join public communities for any subject, course, or interest group. Each community has its own post feed.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+✍️ Reddit-Style Posts & Threads: Users can create posts within communities, which can be upvoted, downvoted, and commented on, creating nested discussion threads.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+🎙️ Study Rooms (Discord-Style): Any community member can launch a Study Room, complete with a dedicated voice channel and a persistent text chat for real-time collaboration.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+🔒 Public & Private Rooms: Study Rooms can be made public for anyone in the community to join or private and accessible only via an invite link.
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+🎯 Personalized Feed: A smart home feed that aggregates posts from joined communities and tags a user follows, ensuring relevant content is always front and center.
 
-## Learn More
+👤 User Profiles & Customization: Users can set up their profile with a photo, bio, and select their favorite tags to personalize their experience from the very beginning.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+⚙️ Getting Started
+To get a local copy up and running, follow these simple steps.
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+Prerequisites
+Make sure you have Node.js and npm installed on your machine.
 
-### Code Splitting
+**npm**
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+> npm install npm@latest -g
 
-### Analyzing the Bundle Size
+Installation
+1. Clone the repo
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+> git clone [https://github.com/your-username/edu-connect.git](https://github.com/your-username/edu-connect.git)
 
-### Making a Progressive Web App
+2. Navigate to the project directory
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+> cd edu-connect
 
-### Advanced Configuration
+3. Install NPM packages
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+> npm install
 
-### Deployment
+### Set up your Firebase credentials
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+Create a project on Firebase.
 
-### `npm run build` fails to minify
+Create a new file in the root of the project named .env
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+In your Firebase project settings, find your web app's configuration keys and add them to the .env file like this:
+
+> REACT_APP_FIREBASE_API_KEY="your-api-key"
+> REACT_APP_FIREBASE_AUTH_DOMAIN="your-auth-domain"
+> REACT_APP_FIREBASE_PROJECT_ID="your-project-id"
+> REACT_APP_FIREBASE_STORAGE_BUCKET="your-storage-bucket"
+> REACT_APP_FIREBASE_MESSAGING_SENDER_ID="your-sender-id"
+> REACT_APP_FIREBASE_APP_ID="your-app-id"
+
+Start the development server
+
+> npm start
