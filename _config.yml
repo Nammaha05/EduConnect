@@ -1,0 +1,5 @@
+title: My Awesome Site
+description: A description of my site
+baseurl: /EduConnect
+url: https://SoulStoneYT.github.io
+theme: jekyll-theme-minimal
