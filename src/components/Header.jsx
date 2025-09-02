@@ -1,0 +1,37 @@
+import { 
+  SearchIcon, 
+  BellIcon, 
+  UserIcon,  
+  MessageSquareIcon, 
+} from "../icons/index";
+
+
+export default function Header () {
+    return (
+    <header className="fixed top-0 left-0 right-0 bg-gray-800/80 backdrop-blur-sm border-b border-gray-700 h-16 flex items-center justify-between px-4 sm:px-6 z-50">
+      <a href="HomePage.jsx" className="flex items-center gap-2">
+        <div className="text-purple-400 hidden sm:block">
+             <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-graduation-cap"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </div>
+        <h1 className="text-xl font-bold text-gray-100">EduConnect</h1>
+      </a>
+
+      <div className="relative w-full max-w-md hidden md:block">
+        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+            <SearchIcon />
+        </div>
+        <input
+          type="text"
+          placeholder="Search communities, posts..."
+          className="bg-gray-700 w-full rounded-full pl-12 pr-4 py-2.5 text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+        />
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><MessageSquareIcon /></button>
+        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><BellIcon /></button>
+        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><UserIcon /></button>
+      </div>
+    </header>
+  );
+}

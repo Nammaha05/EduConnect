@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { BookOpen } from 'lucide-react';
-
+import { Link } from 'react-router-dom'
 
 const WelcomePage = () => {
   // --- SIMULATED LOGIN STATE ---
@@ -106,9 +106,9 @@ const WelcomePage = () => {
               className="flex flex-col sm:flex-row gap-4 justify-center"
             >
               {isLoggedIn ? (
-                 <button className="bg-white text-[#3a2a60] font-semibold py-3 px-8 rounded-lg shadow-2xl hover:bg-gray-200 transition-all transform hover:scale-105">
+                 <Link to="/HomePage" className="bg-white text-[#3a2a60] font-semibold py-3 px-8 rounded-lg shadow-2xl hover:bg-gray-200 transition-all transform hover:scale-105">
                   Open App
-                </button>
+                </Link>
               ) : (
                 <>
                   <button className="bg-white text-[#3a2a60] font-semibold py-3 px-8 rounded-lg shadow-2xl hover:bg-gray-200 transition-all transform hover:scale-105">
