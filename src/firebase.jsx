@@ -1,0 +1,22 @@
+import { initializeApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+    apiKey: "AIzaSyBGVJMDP4OuG3_i8jpo6bYcm639fYbCRaU",
+    authDomain: "educonnect-71fe7.firebaseapp.com",
+    projectId: "educonnect-71fe7",
+    storageBucket: "educonnect-71fe7.firebasestorage.app",
+    messagingSenderId: "846623620652",
+    appId: "1:846623620652:web:ad7909caf9159fe1699b89",
+    measurementId: "G-DXFYT9KZ4H"
+  };
+  
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+
+// Initialize Firebase services
+export const auth = getAuth(app);
+export const db = getFirestore(app);

@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { BookOpen } from 'lucide-react';
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx'; // <-- Import the new hook
+import { auth } from '../firebase.jsx'; // Import auth for the logout functionimport { Link } from 'react-router-dom'
 
 const WelcomePage = () => {
-  // --- SIMULATED LOGIN STATE ---
-  // Change this to 'false' to see the guest view
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { currentUser } = useAuth(); // <-- Use the global state!
+  
+  const handleLogout = () => {
+    auth.signOut();
+  };
 
   // Simplified scroll tracking based on the window scroll
   const { scrollYProgress } = useScroll();
@@ -67,8 +71,8 @@ const WelcomePage = () => {
             <span className="text-2xl font-bold text-white">Edu Connect</span>
           </div>
           <div>
-            {isLoggedIn && (
-              <button className="text-gray-200 hover:text-white font-semibold py-2 px-4 rounded-md transition-colors">
+            {currentUser && (
+              <button onClick={handleLogout} className="text-gray-200 hover:text-white font-semibold py-2 px-4 rounded-md transition-colors">
                 Logout
               </button>
             )}
@@ -105,18 +109,18 @@ const WelcomePage = () => {
               variants={itemVariants} 
               className="flex flex-col sm:flex-row gap-4 justify-center"
             >
-              {isLoggedIn ? (
-                 <Link to="/HomePage" className="bg-white text-[#3a2a60] font-semibold py-3 px-8 rounded-lg shadow-2xl hover:bg-gray-200 transition-all transform hover:scale-105">
+              {currentUser ? (
+                 <Link to="/App" className="bg-white text-[#3a2a60] font-semibold py-3 px-8 rounded-lg shadow-2xl hover:bg-gray-200 transition-all transform hover:scale-105">
                   Open App
                 </Link>
               ) : (
                 <>
-                  <button className="bg-white text-[#3a2a60] font-semibold py-3 px-8 rounded-lg shadow-2xl hover:bg-gray-200 transition-all transform hover:scale-105">
+                  <Link to="/register" className="bg-white text-[#3a2a60] font-semibold py-3 px-8 rounded-lg shadow-2xl hover:bg-gray-200 transition-all transform hover:scale-105 flex items-center justify-center">
                     Sign Up
-                  </button>
-                  <button className="bg-white/20 border-2 border-white/30 text-white font-semibold py-3 px-8 rounded-lg shadow-lg backdrop-blur-sm hover:bg-white/30 transition-all transform hover:scale-105">
+                  </Link>
+                  <Link to="/login" className="bg-white/20 border-2 border-white/30 text-white font-semibold py-3 px-8 rounded-lg shadow-lg backdrop-blur-sm hover:bg-white/30 transition-all transform hover:scale-105 flex items-center justify-center">
                     Login
-                  </button>
+                  </Link>
                 </>
               )}
             </motion.div>
