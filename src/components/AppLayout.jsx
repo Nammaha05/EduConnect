@@ -3,7 +3,7 @@ import { Outlet } from 'react-router-dom';
 import GradientBg from "./GradientBg.jsx";
 import Header from "./Header.jsx";
 import LeftSidebar from "./LeftSideBar.jsx";
-// Removed RightSidebar import as the file doesn't exist yet.
+import RightSidebar from "./RightSidebar.jsx"
 
 // This is the main component that assembles the page layout.
 export default function AppLayout() {
@@ -20,6 +20,7 @@ export default function AppLayout() {
                     {/* The Outlet is where nested routes like HomePage will be rendered */}
                     <Outlet /> 
                 </div>
+                <RightSidebar />
                 {/* The RightSidebar component will be added here later */}
             </main>
         </div>
