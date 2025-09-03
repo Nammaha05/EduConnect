@@ -1,22 +1,28 @@
-import GradientBg from "./GradientBg";
-import Header from "./Header";
-import LeftSidebar from "./LeftSideBar";
-
+import React from 'react';
+import { Outlet } from 'react-router-dom';
+import GradientBg from "./GradientBg.jsx";
+import Header from "./Header.jsx";
+import LeftSidebar from "./LeftSideBar.jsx";
+// Removed RightSidebar import as the file doesn't exist yet.
 
 // This is the main component that assembles the page layout.
-
-export default function AppLayout({ children }) {
+export default function AppLayout() {
     return (
-        <div className="text-gray-200 font-sans relative">
+        <div className="text-gray-200 font-sans relative bg-[#020617]">
             {/* Gradient background lives behind everything */}
             <GradientBg />
-
+            
             {/* Foreground content */}
             <Header />
             <main className="flex justify-center max-w-screen-xl mx-auto pt-16 relative z-10">
                 <LeftSidebar />
-                { children }
+                <div className="w-full lg:w-[42rem] p-4">
+                    {/* The Outlet is where nested routes like HomePage will be rendered */}
+                    <Outlet /> 
+                </div>
+                {/* The RightSidebar component will be added here later */}
             </main>
         </div>
     );
 }
+

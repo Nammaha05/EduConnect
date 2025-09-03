@@ -1,18 +1,53 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import WelcomePage from "./pages/WelcomePage";
-import HomePage from "./pages/HomePage";
-import Login from "./pages/Login";
+import React from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext.jsx';
+
+// Import Layouts and Components
+import AppLayout from './components/AppLayout.jsx'; 
+import ProtectedRoute from './components/ProtectedRoute.jsx'; 
+
+// Import Pages (using the correct file extensions based on your project)
+import WelcomePage from './pages/WelcomePage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import ProfileSetupPage from './pages/ProfileSetupPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import HomePage from './pages/HomePage.jsx'; 
 
 function App() {
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<WelcomePage />} />
-        <Route path="/HomePage" element={<HomePage />} />
-        <Route path="/Login" element={<Login />} />
-      </Routes>
-    </Router>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Public routes that DON'T use the main app layout */}
+          <Route path="/" element={<WelcomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/profile-setup" element={<ProfileSetupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          
+          {/* Protected routes that DO use the main app layout */}
+          <Route 
+            path="/app" 
+            element={
+              <ProtectedRoute>
+                <AppLayout />
+              </ProtectedRoute>
+            }
+          >
+            {/* The HomePage will be the default page shown inside the AppLayout */}
+            {/* It is accessed via the "/app" path */}
+            <Route index element={<HomePage />} /> 
+            
+            {/* Add future protected pages here. For example: */}
+            {/* <Route path="dms" element={<DmsPage />} /> */}
+            {/* <Route path="community/:id" element={<CommunityPage />} /> */}
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 
 export default App;
+
