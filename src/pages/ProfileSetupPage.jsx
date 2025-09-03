@@ -2,9 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { UserPlus, Camera, LoaderCircle, CheckCircle2, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+// Correcting the import paths to be more robust
 import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase'; // Make sure db is exported from firebase.js
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from '../firebase'; 
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 // Debounce hook for username check
 const useDebounce = (value, delay) => {
@@ -13,14 +14,11 @@ const useDebounce = (value, delay) => {
     const handler = setTimeout(() => {
       setDebouncedValue(value);
     }, delay);
-    return () => {
-      clearTimeout(handler);
-    };
+    return () => { clearTimeout(handler); };
   }, [value, delay]);
   return debouncedValue;
 };
 
-// Placeholder for popular tags
 const popularTags = [
   'JavaScript', 'React', 'Calculus', 'Linear Algebra', 'Data Structures',
   'History', 'Chemistry', 'Physics', 'Python', 'Java', 'UI/UX Design', 'Economics'
@@ -29,8 +27,6 @@ const popularTags = [
 const ProfileSetupPage = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-
-  // Form State
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [dob, setDob] = useState('');
@@ -38,15 +34,12 @@ const ProfileSetupPage = () => {
   const [selectedTags, setSelectedTags] = useState([]);
   const [profileImage, setProfileImage] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
-  
-  // UI/Logic State
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingUsername, setIsCheckingUsername] = useState(false);
   const [isUsernameAvailable, setIsUsernameAvailable] = useState(null);
-  const debouncedUsername = useDebounce(username, 500); // 500ms delay
+  const debouncedUsername = useDebounce(username, 500);
 
-  // --- Real-time Username Check ---
   const checkUsernameAvailability = useCallback(async (uname) => {
     if (uname.length > 3) {
       setIsCheckingUsername(true);
@@ -56,7 +49,7 @@ const ProfileSetupPage = () => {
         setIsUsernameAvailable(!docSnap.exists());
       } catch (err) {
         console.error("Error checking username:", err);
-        setIsUsernameAvailable(false); // Assume not available on error
+        setIsUsernameAvailable(false);
       } finally {
         setIsCheckingUsername(false);
       }
@@ -69,7 +62,6 @@ const ProfileSetupPage = () => {
     checkUsernameAvailability(debouncedUsername);
   }, [debouncedUsername, checkUsernameAvailability]);
 
-
   const handleTagClick = (tag) => {
     setSelectedTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
   };
@@ -80,14 +72,8 @@ const ProfileSetupPage = () => {
     if (file) {
       const allowedTypes = ['image/jpeg', 'image/png'];
       const maxSizeInBytes = 2 * 1024 * 1024; // 2MB
-      if (!allowedTypes.includes(file.type)) {
-        setError('Invalid file type. Please select a JPG or PNG.');
-        return;
-      }
-      if (file.size > maxSizeInBytes) {
-        setError('File is too large. Maximum size is 2MB.');
-        return;
-      }
+      if (!allowedTypes.includes(file.type)) return setError('Invalid file type. Please select a JPG or PNG.');
+      if (file.size > maxSizeInBytes) return setError('File is too large. Maximum size is 2MB.');
       setProfileImage(file);
       setImagePreview(URL.createObjectURL(file));
     }
@@ -96,39 +82,60 @@ const ProfileSetupPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-
-    // --- Validations ---
     const today = new Date();
     const birthDate = new Date(dob);
     let age = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-      age--;
-    }
-    if (age < 13) {
-      return setError("You must be at least 13 years old.");
-    }
-    if (!isUsernameAvailable && username.length > 3) {
-      return setError("Username is already taken.");
-    }
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+    if (age < 13) return setError("You must be at least 13 years old.");
+    if (!isUsernameAvailable && username.length > 3) return setError("Username is already taken.");
+    if (!currentUser) return setError("You must be logged in to create a profile.");
 
     setIsLoading(true);
 
     try {
-      // --- TODO: Full Firebase Logic ---
-      // This is a placeholder for the full logic
-      // In a real app, you would:
-      // 1. Upload profileImage to Firebase Storage and get URL
-      // 2. Create a user document in 'users' collection with all data
-      // 3. Create a username document in 'usernames' collection
-      
-      console.log('Submitting profile...', { username, displayName, dob, bio, selectedTags, profileImage });
-      
-      // Simulate network delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      let imageUrl = '';
+      if (profileImage) {
+        const formData = new FormData();
+        formData.append('file', profileImage);
+        formData.append('upload_preset', 'edu_connect_profiles'); 
+        
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.REACT_APP_CLOUDINARY_CLOUD_NAME}/image/upload`, {
+          method: 'POST',
+          body: formData,
+        });
 
-      alert("Profile setup complete!");
-      navigate('/dashboard');
+        const data = await response.json();
+        if (data.secure_url) {
+          imageUrl = data.secure_url;
+        } else {
+          throw new Error('Image upload failed.');
+        }
+      }
+
+      const userDocRef = doc(db, 'users', currentUser.uid);
+      const usernameDocRef = doc(db, 'usernames', username.toLowerCase());
+
+      const userProfile = {
+        uid: currentUser.uid,
+        username: username,
+        displayName: displayName,
+        email: currentUser.email,
+        dob: dob,
+        bio: bio,
+        selectedTags: selectedTags,
+        profilePictureUrl: imageUrl || '',
+        createdAt: serverTimestamp(),
+      };
+      
+      const usernameMapping = {
+        uid: currentUser.uid,
+      };
+
+      await setDoc(userDocRef, userProfile);
+      await setDoc(usernameDocRef, usernameMapping);
+
+      navigate('/app'); 
 
     } catch (err) {
       setError("Failed to save profile. Please try again.");
@@ -139,15 +146,10 @@ const ProfileSetupPage = () => {
   };
 
   const UsernameStatusIcon = () => {
-    if (isCheckingUsername) {
-      return <LoaderCircle className="animate-spin text-gray-400" size={20} />;
-    }
+    if (isCheckingUsername) return <LoaderCircle className="animate-spin text-gray-400" size={20} />;
     if (username.length > 3) {
-      if (isUsernameAvailable) {
-        return <CheckCircle2 className="text-green-400" size={20} />;
-      } else {
-        return <XCircle className="text-red-400" size={20} />;
-      }
+      if (isUsernameAvailable) return <CheckCircle2 className="text-green-400" size={20} />;
+      return <XCircle className="text-red-400" size={20} />;
     }
     return null;
   };
