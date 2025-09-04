@@ -17,7 +17,7 @@ const LoginPage = () => {
     setError('');
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      navigate('/dashboard'); // Redirect to dashboard on success
+      navigate('/app'); // Redirect to dashboard on success
     } catch (err) {
       setError("Failed to log in. Please check your email and password.");
       console.error("Error logging in:", err);
@@ -29,7 +29,7 @@ const LoginPage = () => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-      navigate('/dashboard'); // Redirect to dashboard on success
+      navigate('/app'); // Redirect to app on success
     } catch (err) {
       setError("Failed to sign in with Google. Please try again.");
       console.error("Error with Google sign-in:", err);

@@ -23,7 +23,6 @@ const RegisterPage = () => {
     }
     try {
       await createUserWithEmailAndPassword(auth, email, password);
-      // On successful creation, send user to setup their profile
       navigate('/profile-setup'); 
     } catch (err) {
       setError(err.message);
@@ -36,9 +35,7 @@ const RegisterPage = () => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-      // After Google sign-in, our ProtectedRoute will handle the redirect
-      // to /profile-setup if it's a new user.
-      navigate('/dashboard'); 
+      navigate('/app');
     } catch (err) {
       setError(err.message);
       console.error("Error with Google sign-in:", err);
@@ -131,8 +128,6 @@ const RegisterPage = () => {
             </div>
           </div>
 
-
-          {/* Submit Button */}
           <div className="pt-2">
             <button 
               type="submit"
@@ -143,14 +138,12 @@ const RegisterPage = () => {
           </div>
         </form>
 
-        {/* Separator */}
         <div className="my-6 flex items-center">
             <div className="flex-grow border-t border-white/20"></div>
             <span className="flex-shrink mx-4 text-gray-300">OR</span>
             <div className="flex-grow border-t border-white/20"></div>
         </div>
 
-        {/* Google Sign In */}
         <button 
           onClick={handleGoogleSignIn}
           className="w-full flex items-center justify-center gap-3 bg-white/20 border-2 border-white/30 text-white font-semibold py-3 px-8 rounded-lg shadow-lg backdrop-blur-sm hover:bg-white/30 transition-all"
@@ -159,7 +152,6 @@ const RegisterPage = () => {
             Continue with Google
         </button>
 
-        {/* Link to Login Page */}
         <p className="text-center text-gray-300 mt-8">
           Already have an account?{' '}
           <Link to="/login" className="font-bold text-purple-300 hover:underline">
