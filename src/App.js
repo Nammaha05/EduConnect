@@ -13,7 +13,7 @@ import RegisterPage from './pages/RegisterPage.jsx';
 import ProfileSetupPage from './pages/ProfileSetupPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx'; 
-
+import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
 function App() {
   return (
     <AuthProvider>
@@ -38,7 +38,7 @@ function App() {
             {/* The HomePage will be the default page shown inside the AppLayout */}
             {/* It is accessed via the "/app" path */}
             <Route index element={<HomePage />} /> 
-            
+             <Route path="create-community" element={<CommunityCreationPage />} />
             {/* Add future protected pages here. For example: */}
             {/* <Route path="dms" element={<DmsPage />} /> */}
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
