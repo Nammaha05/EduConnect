@@ -1,3 +1,6 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom'; // 1. Import useNavigate
+
 const joinedCommunities = [
   { name: 'Calculus Crew', href: '#' },
   { name: 'Java Developers', href: '#' },
@@ -7,7 +10,13 @@ const joinedCommunities = [
 ];
 
 export default function LeftSidebar() {
-    return (
+  const navigate = useNavigate(); // 2. Initialize useNavigate
+
+  const handleCreateClick = () => {
+    navigate('/app/create-community'); // 3. Use navigate to redirect
+  };
+
+  return (
     <aside className="w-64 sticky top-16 h-[calc(100vh-4rem)] p-4">
       <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 h-full flex flex-col border border-white/10">
         <h2 className="font-bold text-gray-200 mb-4 text-lg">My Communities</h2>
@@ -24,12 +33,15 @@ export default function LeftSidebar() {
           </ul>
         </nav>
         <div className="mt-4 flex flex-col gap-2">
-            <button className="bg-purple-600 w-full text-white font-semibold py-2 rounded-lg hover:bg-purple-700 transition-all duration-300 transform hover:scale-105">
-                Discover
-            </button>
-            <button className="bg-gray-700 w-full text-white font-semibold py-2 rounded-lg hover:bg-gray-600 transition-colors">
-                Create
-            </button>
+          <button className="bg-purple-600 w-full text-white font-semibold py-2 rounded-lg hover:bg-purple-700 transition-all duration-300 transform hover:scale-105">
+            Discover
+          </button>
+          <button
+            onClick={handleCreateClick} // This line triggers the navigation
+            className="bg-gray-700 w-full text-white font-semibold py-2 rounded-lg hover:bg-gray-600 transition-colors"
+          >
+            Create
+          </button>
         </div>
       </div>
     </aside>
