@@ -6,7 +6,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import AppLayout from './components/AppLayout.jsx'; 
 import ProtectedRoute from './components/ProtectedRoute.jsx'; 
 
-// Import Pages (using the correct file extensions based on your project)
+// Import Pages (assuming all page files are now .jsx for consistency)
 import WelcomePage from './pages/WelcomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
@@ -14,6 +14,7 @@ import ProfileSetupPage from './pages/ProfileSetupPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx'; 
 import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
+
 function App() {
   return (
     <AuthProvider>
@@ -35,12 +36,13 @@ function App() {
               </ProtectedRoute>
             }
           >
-            {/* The HomePage will be the default page shown inside the AppLayout */}
-            {/* It is accessed via the "/app" path */}
+            {/* The HomePage is the default page for the "/app" route */}
             <Route index element={<HomePage />} /> 
-             <Route path="create-community" element={<CommunityCreationPage />} />
-            {/* Add future protected pages here. For example: */}
-            {/* <Route path="dms" element={<DmsPage />} /> */}
+            
+            {/* The Community Creation page is a nested route inside the app layout */}
+            <Route path="create-community" element={<CommunityCreationPage />} />
+
+            {/* Add future protected pages here, for example: */}
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
           </Route>
         </Routes>

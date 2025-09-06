@@ -13,7 +13,7 @@ import {
   arrayUnion,
 } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
-import { FaPlus, FaTrash } from 'react-icons/fa';
+import { Plus, Trash } from 'lucide-react';
 import { debounce } from 'lodash';
 
 const CommunityCreationPage = () => {
@@ -283,7 +283,7 @@ const CommunityCreationPage = () => {
                     onClick={() => handleRemoveRule(index)}
                     className="p-2 rounded-full text-gray-400 hover:bg-gray-700 transition-colors duration-200"
                   >
-                    <FaTrash />
+                    <Trash />
                   </button>
                 )}
               </div>
@@ -294,7 +294,7 @@ const CommunityCreationPage = () => {
                 onClick={handleAddRule}
                 className="flex items-center text-purple-400 hover:text-purple-500 mt-2 transition-colors duration-200"
               >
-                <FaPlus className="mr-2" /> Add another rule
+                <Plus className="mr-2" /> Add another rule
               </button>
             )}
           </div>
