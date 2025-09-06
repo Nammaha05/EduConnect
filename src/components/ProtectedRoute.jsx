@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { db } from '../firebase.jsx';
 import { doc, getDoc } from 'firebase/firestore';
-import { LoaderCircle } from 'lucide-react';
+import LoadingPage from '../pages/LoadingPage.jsx'; // <-- Import our new loading page
 
 const ProtectedRoute = ({ children }) => {
   const { currentUser } = useAuth();
@@ -12,39 +12,31 @@ const ProtectedRoute = ({ children }) => {
 
   useEffect(() => {
     const checkUserProfile = async () => {
-      // If there's no logged-in user, we don't need to check for a profile.
       if (!currentUser) {
         setIsChecking(false);
         return;
       }
-
-      // Check Firestore for a user profile document.
       try {
         const userProfileRef = doc(db, 'users', currentUser.uid);
         const docSnap = await getDoc(userProfileRef);
         setHasProfile(docSnap.exists());
       } catch (error) {
         console.error("Error checking user profile:", error);
-        // On error, assume no profile exists to be safe.
         setHasProfile(false);
       } finally {
+        // --- TEMPORARY DELAY FOR DEVELOPMENT ---
+        // await new Promise(resolve => setTimeout(resolve, 150));
         setIsChecking(false);
       }
     };
-
     checkUserProfile();
-  }, [currentUser]); // This check runs whenever the user's login state changes.
-
+  }, [currentUser]);
 
   // --- The Gatekeeper Logic ---
 
-  // 1. While we are checking, show a full-screen loading spinner.
+  // 1. While we are checking, show our new, beautiful loading page.
   if (isChecking) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-[#4c3a7a] to-[#3a2a60] flex items-center justify-center">
-        <LoaderCircle className="w-16 h-16 text-white animate-spin" />
-      </div>
-    );
+    return <LoadingPage />;
   }
 
   // 2. If the check is done and there's NO user, redirect to the login page.
@@ -62,4 +54,3 @@ const ProtectedRoute = ({ children }) => {
 };
 
 export default ProtectedRoute;
-
