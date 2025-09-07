@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 // Correct the import path to match your teammate's file structure
 import { 
   SearchIcon, 
@@ -7,9 +7,39 @@ import {
   UserIcon,  
   MessageSquareIcon, 
 } from "../icons/index.jsx";
+import { auth } from '../firebase.jsx'; // Import auth for the logout function
+import { useAuth } from '../context/AuthContext.jsx';
 
 export default function Header () {
-    return (
+  const [showDropdown, setShowDropdown] = useState(false);
+  const { currentUser } = useAuth(); 
+  const navigate = useNavigate();
+  const dropdownRef = useRef(null);
+   
+  // Function to handle logout and redirect
+  const handleLogout = async () => {
+    try {
+      await auth.signOut(); 
+      navigate('/');
+    } catch (error) {
+      console.error("Failed to log out", error);
+    }
+  };
+
+  // Effect to handle clicks outside the dropdown to close it
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  return (
     <header className="fixed top-0 left-0 right-0 bg-gray-800/80 backdrop-blur-sm border-b border-gray-700 h-16 flex items-center justify-between px-4 sm:px-6 z-50">
       <Link to="/app" className="flex items-center gap-2">
         <div className="text-purple-400 hidden sm:block">
@@ -32,7 +62,38 @@ export default function Header () {
         {/* Using the custom icon components */}
         <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><MessageSquareIcon /></button>
         <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><BellIcon /></button>
-        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><UserIcon /></button>
+        {currentUser && (
+          <div className="relative" ref={dropdownRef}>
+            <button
+              onClick={() => setShowDropdown(!showDropdown)}
+              className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"
+            >
+              <UserIcon />
+            </button>
+            {showDropdown && (
+             <div
+              className="absolute right-0 mt-2 w-48 bg-gray-800 rounded-md shadow-lg py-1 z-50"
+              onMouseLeave={() => {
+              // Start 4s timer to close
+              const timeout = setTimeout(() => {
+              setShowDropdown(false);
+              }, 3000);
+
+             // If user re-enters, cancel the timer
+             const cancelClose = () => clearTimeout(timeout);
+             dropdownRef.current?.addEventListener("mouseenter", cancelClose, { once: true });
+             }}
+             >
+                <button
+                  onClick={handleLogout}
+                  className="w-full text-center px-4 py-2 text-md text-gray-300 hover:bg-gray-700 hover:text-white"
+                >
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );
