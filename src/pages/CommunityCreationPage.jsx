@@ -189,7 +189,7 @@ const CommunityCreationPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#020824] text-white flex items-center justify-center py-12">
+    <div className="min-h-screen from-[#4c3a7a] via-[#5c4a8d] to-[#3a2a60] text-white flex items-center justify-center py-12">
       <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-8 shadow-xl w-full max-w-4xl mx-4 my-8 border border-white/10">
         <h2 className="text-3xl font-bold text-center text-gray-200 mb-6">Create a New Community</h2>
 

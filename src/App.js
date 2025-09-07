@@ -14,6 +14,7 @@ import ProfileSetupPage from './pages/ProfileSetupPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx'; 
 import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
+import DiscoverPage from './components/DiscoverPage.jsx';
 
 function App() {
   return (
@@ -41,6 +42,7 @@ function App() {
             
             {/* The Community Creation page is a nested route inside the app layout */}
             <Route path="create-community" element={<CommunityCreationPage />} />
+            <Route path="discover" element={<DiscoverPage />} />
 
             {/* Add future protected pages here, for example: */}
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
