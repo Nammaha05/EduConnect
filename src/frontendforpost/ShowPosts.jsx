@@ -14,29 +14,33 @@ function ShowPosts({ refreshTrigger }) {
   }
 
   return (
-    <div className="space-y-6">
-      {posts.map((post, index) => (
-        <div
-          key={index}
-          className="p-6 bg-white/10 border border-white/20 rounded-2xl shadow-lg backdrop-blur-md"
-        >
-          <h3 className="text-xl font-semibold text-white">{post.name}</h3>
-          <p className="text-gray-300 mt-2">{post.caption}</p>
-          {post.image && (
-            <img
-              src={post.image}
-              alt="Post"
-              className="mt-4 rounded-lg max-h-60 object-cover mx-auto"
-            />
-          )}
-<p className="text-sm text-gray-400 mt-2">
-  {post.createdAt?.seconds
-    ? new Date(post.createdAt.seconds * 1000).toLocaleString()
-    : post.createdAt}
-</p>
-        </div>
-      ))}
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+  {posts.map((post, index) => (
+    <div
+      key={index}
+      className="p-4 bg-white/10 border border-white/20 rounded-2xl shadow-lg backdrop-blur-md"
+    >
+      <h3 className="text-lg font-semibold text-white">{post.name}</h3>
+      <p className="text-gray-300 mt-1">{post.caption}</p>
+
+      {post.image && (
+  <img
+    src={post.image}
+    alt="Post"
+    className="mt-3 rounded-lg h-48 w-full object-cover"
+  />
+)}
+
+
+      <p className="text-xs text-gray-400 mt-2">
+        {post.createdAt?.seconds
+          ? new Date(post.createdAt.seconds * 1000).toLocaleString()
+          : post.createdAt}
+      </p>
     </div>
+  ))}
+</div>
+
   );
 }
 

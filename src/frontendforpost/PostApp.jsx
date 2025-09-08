@@ -7,7 +7,6 @@ import Header from "../components/Header";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";  
 import LeftSidebar from "../components/LeftSideBar";
-import RightSidebar from "../components/RightSidebar";
 
 function PostApp() {
   const [showCreate, setShowCreate] = useState(false);

@@ -9,8 +9,11 @@ function CreatePost({ onPostCreated, onCancel }) {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      const url = URL.createObjectURL(file); // ✅ Object URL (not Base64)
-    setImage(url);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImage(reader.result); // ✅ Base64 string instead of temp URL
+      };
+      reader.readAsDataURL(file); // ✅ convert to Base64
     }
   };
 
@@ -24,19 +27,12 @@ function CreatePost({ onPostCreated, onCancel }) {
       createdAt: new Date().toLocaleString(),
     };
 
-    // ✅ Get old posts
     const existingPosts = JSON.parse(localStorage.getItem("posts")) || [];
-
-    // ✅ Add new post at the top
     const updatedPosts = [newPost, ...existingPosts];
-
-    // ✅ Save back to localStorage
     localStorage.setItem("posts", JSON.stringify(updatedPosts));
 
-    // Refresh parent
     if (onPostCreated) onPostCreated();
 
-    // Reset form
     setName("");
     setCaption("");
     setImage(null);
