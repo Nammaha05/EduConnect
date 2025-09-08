@@ -1,7 +1,7 @@
 // src/firebase.jsx
 import { initializeApp } from "firebase/app";
 import { 
-  getFirestore, 
+   
   collection, 
   addDoc, 
   query, 
