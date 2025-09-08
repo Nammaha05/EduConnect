@@ -1,19 +1,30 @@
 // src/frontendforpost/CreatePost.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 function CreatePost({ onPostCreated, onCancel }) {
   const [name, setName] = useState("");
   const [caption, setCaption] = useState("");
   const [image, setImage] = useState(null);
+  const [community, setCommunity] = useState(""); 
+  const [joinedCommunities, setJoinedCommunities] = useState([]);
+
+  // Load joined communities from localStorage
+  useEffect(() => {
+    const savedCommunities = JSON.parse(localStorage.getItem("joinedCommunities")) || [];
+    setJoinedCommunities(savedCommunities);
+    if (savedCommunities.length > 0) {
+      setCommunity(savedCommunities[0]); // default first option
+    }
+  }, []);
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setImage(reader.result); // ✅ Base64 string instead of temp URL
+        setImage(reader.result);
       };
-      reader.readAsDataURL(file); // ✅ convert to Base64
+      reader.readAsDataURL(file);
     }
   };
 
@@ -24,6 +35,7 @@ function CreatePost({ onPostCreated, onCancel }) {
       name,
       caption,
       image,
+      community, // ✅ save selected community
       createdAt: new Date().toLocaleString(),
     };
 
@@ -36,6 +48,7 @@ function CreatePost({ onPostCreated, onCancel }) {
     setName("");
     setCaption("");
     setImage(null);
+    setCommunity(joinedCommunities[0] || ""); 
   };
 
   return (
@@ -59,6 +72,31 @@ function CreatePost({ onPostCreated, onCancel }) {
                    rounded-lg text-white placeholder-gray-400 
                    focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all"
       ></textarea>
+
+     {/* ✅ Community Dropdown with placeholder */}
+<select
+  value={community}
+  onChange={(e) => setCommunity(e.target.value)}
+  className="w-full px-4 py-3 bg-white/5 border border-white/20 
+             rounded-lg text-white placeholder-gray-400
+             focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all"
+>
+  <option value="" disabled>
+    Choose a community
+  </option>
+
+  {joinedCommunities.length === 0 ? (
+    <option disabled>No joined communities</option>
+  ) : (
+    joinedCommunities.map((comm, idx) => (
+      <option key={idx} value={comm}>
+        {comm}
+      </option>
+    ))
+  )}
+</select>
+
+
 
       <input
         type="file"

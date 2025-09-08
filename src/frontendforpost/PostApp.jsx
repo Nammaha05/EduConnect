@@ -9,10 +9,9 @@ import { X } from "lucide-react";
 import LeftSidebar from "../components/LeftSideBar";
 
 function PostApp() {
-  const [showCreate, setShowCreate] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [showFeed, setShowFeed] = useState(false); // ✅ Feed toggle
 
-  const toggleCreatePost = () => setShowCreate((prev) => !prev);
   const refreshPosts = () => setRefreshTrigger((prev) => prev + 1);
 
   return (
@@ -35,57 +34,58 @@ function PostApp() {
           <LeftSidebar />
         </div>
 
-        {/* Main Feed */}
+        {/* Main Content */}
         <main className="flex-1 space-y-8">
-          {!showCreate && (
-            <div className="flex items-center justify-center">
-              <button
-                onClick={toggleCreatePost}
-                className="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-full font-semibold text-white transition"
-              >
-                Create Post
-              </button>
+          {/* ✅ Create Post is always visible in center */}
+          <motion.div
+            className="relative w-full max-w-md mx-auto"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <div className="relative p-8 bg-white/10 rounded-2xl backdrop-blur-md border border-white/20 shadow-xl">
+              <h2 className="text-3xl font-bold text-white text-center mb-6">
+                Create a Post
+              </h2>
+
+              <CreatePost
+                onPostCreated={() => {
+                  refreshPosts();
+                }}
+              />
             </div>
-          )}
+          </motion.div>
 
+          {/* ✅ Show feed only if toggled from right sidebar */}
           <AnimatePresence>
-            {showCreate && (
+            {showFeed && (
               <motion.div
-                className="relative w-full max-w-md mx-auto"
-                initial={{ opacity: 0, y: -20 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
+                exit={{ opacity: 0, y: 10 }}
+                transition={{ duration: 0.3 }}
               >
-                <div className="relative p-8 bg-white/10 rounded-2xl backdrop-blur-md border border-white/20 shadow-xl">
-                  <button
-                    onClick={() => setShowCreate(false)}
-                    className="absolute top-4 right-4 text-white hover:text-red-400 transition"
-                  >
-                    <X size={24} />
-                  </button>
-
-                  <h2 className="text-3xl font-bold text-white text-center mb-6">
-                    Create a Post
-                  </h2>
-
-                  <CreatePost
-                    onPostCreated={() => {
-                      refreshPosts();
-                      setShowCreate(false);
-                    }}
-                    onCancel={() => setShowCreate(false)}
-                  />
-                </div>
+                <h2 className="text-2xl font-bold text-center text-white mb-4">Your Feed</h2>
+                <ShowPost refreshTrigger={refreshTrigger} />
               </motion.div>
             )}
           </AnimatePresence>
-
-          <h2 className="text-2xl font-bold text-center text-white">Your Feed</h2>
-
-          <ShowPost refreshTrigger={refreshTrigger} />
         </main>
 
+        {/* ✅ Right Sidebar */}
+        <aside className="hidden lg:block w-64 space-y-4">
+          <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 border border-white/10">
+            <h2 className="font-bold text-gray-200 text-lg mb-3">Options</h2>
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => setShowFeed((prev) => !prev)}
+                className="bg-purple-600 w-full text-white font-semibold py-2 rounded-full hover:bg-purple-700 transition-colors"
+              >
+                {showFeed ? "Hide Feed" : "View Your Feed"}
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );
