@@ -14,6 +14,11 @@ import ProfileSetupPage from './pages/ProfileSetupPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx'; 
 
+import PostApp from './frontendforpost/PostApp.jsx';
+import CreatePost from './frontendforpost/CreatePost.jsx';
+import ShowPosts from './frontendforpost/ShowPosts.jsx';
+
+
 function App() {
   return (
     <AuthProvider>
@@ -43,6 +48,10 @@ function App() {
             {/* <Route path="dms" element={<DmsPage />} /> */}
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
           </Route>
+
+           <Route path="/" element={<HomePage />} />
+           <Route path="/postapp" element={<PostApp/>} />
+
         </Routes>
       </BrowserRouter>
     </AuthProvider>
