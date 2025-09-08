@@ -1,14 +1,15 @@
 // src/firebase.jsx
 import { initializeApp } from "firebase/app";
-import { 
-   
+ import { 
+   getFirestore,
   collection, 
-  addDoc, 
-  query, 
-  orderBy, 
-  onSnapshot, 
-  serverTimestamp 
-} from "firebase/firestore"; 
+   addDoc, 
+   query, 
+   orderBy, 
+   onSnapshot, 
+   serverTimestamp 
+ } from "firebase/firestore"; 
+//  import {getFirestore} from "firebase/firestore";
 import { getAuth } from "firebase/auth";  
 import { getStorage } from "firebase/storage";  
 
