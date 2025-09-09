@@ -16,6 +16,11 @@ import HomePage from './pages/HomePage.jsx';
 import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
 import DiscoverPage from './components/DiscoverPage.jsx';
 
+import PostApp from './frontendforpost/PostApp.jsx';
+import CreatePost from './frontendforpost/CreatePost.jsx';
+import ShowPosts from './frontendforpost/ShowPosts.jsx';
+
+
 function App() {
   return (
     <AuthProvider>
@@ -47,6 +52,10 @@ function App() {
             {/* Add future protected pages here, for example: */}
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
           </Route>
+
+           <Route path="/" element={<HomePage />} />
+           <Route path="/postapp" element={<PostApp/>} />
+
         </Routes>
       </BrowserRouter>
     </AuthProvider>
