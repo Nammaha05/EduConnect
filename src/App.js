@@ -16,9 +16,7 @@ import HomePage from './pages/HomePage.jsx';
 import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
 import DiscoverPage from './components/DiscoverPage.jsx';
 
-import PostApp from './frontendforpost/PostApp.jsx';
-import CreatePost from './frontendforpost/CreatePost.jsx';
-import ShowPosts from './frontendforpost/ShowPosts.jsx';
+
 
 
 function App() {
@@ -54,7 +52,7 @@ function App() {
           </Route>
 
            <Route path="/" element={<HomePage />} />
-           <Route path="/postapp" element={<PostApp/>} />
+           
 
         </Routes>
       </BrowserRouter>

@@ -1,38 +1,24 @@
-// src/firebase.jsx
 import { initializeApp } from "firebase/app";
-import { 
-  getFirestore, 
-  collection, 
-  addDoc, 
-  query, 
-  orderBy, 
-  onSnapshot, 
-  serverTimestamp 
-} from "firebase/firestore"; 
-import { getAuth } from "firebase/auth";  
-import { getStorage } from "firebase/storage";  
+import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+// Your web app's Firebase configuration is pulled from your .env file.
+// This is the secure, professional way to handle secret keys.
 const firebaseConfig = {
-    apiKey: "AIzaSyBGVJMDP4OuG3_i8jpo6bYcm639fYbCRaU",
-    authDomain: "educonnect-71fe7.firebaseapp.com",
-    projectId: "educonnect-71fe7",
-    storageBucket: "educonnect-71fe7.firebasestorage.app",
-    messagingSenderId: "846623620652",
-    appId: "1:846623620652:web:ad7909caf9159fe1699b89",
-    measurementId: "G-DXFYT9KZ4H"
-  };
-  
+    apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
+    authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID,
+    appId: process.env.REACT_APP_FIREBASE_APP_ID,
+};
+ 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-// Services
+// Initialize and export the Firebase services so they can be used throughout the app
+export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
-export const auth = getAuth(app);
-export const storage = getStorage(app);
 
-// ✅ Export helpers properly
-export { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp };

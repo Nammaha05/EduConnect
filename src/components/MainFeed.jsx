@@ -1,4 +1,4 @@
-import PostCard from "./PostCard";
+import PostCard from "./PostCard.jsx";
 const mockPosts = [/* your sample posts array here */
     {
     id: 1,

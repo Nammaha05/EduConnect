@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, ArrowLeft, MailCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { auth } from '../firebase.jsx'; // Corrected the file extension
+import { auth } from '../firebase.jsx'; 
 import { sendPasswordResetEmail } from 'firebase/auth';
 
 const ForgotPasswordPage = () => {

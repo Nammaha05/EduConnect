@@ -3,7 +3,7 @@ import {
   ArrowBigDownIcon, 
   MessageSquareIcon, 
   ShareIcon 
-} from "../icons/index";
+} from "../icons/index.jsx";
 
 
 export default function PostCard ({ post }) {
