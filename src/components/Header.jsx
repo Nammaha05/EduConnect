@@ -1,22 +1,33 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-// Correct the import path to match your teammate's file structure
-import { 
-  SearchIcon, 
-  BellIcon, 
-  UserIcon,  
-  MessageSquareIcon, 
-} from "../icons/index.jsx";
-import { auth } from '../firebase.jsx'; // Import auth for the logout function
+import { motion, AnimatePresence } from 'framer-motion';
+import { SearchIcon, BellIcon, UserIcon, MessageSquareIcon } from "../icons/index.jsx";
+import { auth, db } from '../firebase.jsx'; 
 import { useAuth } from '../context/AuthContext.jsx';
+import { doc, getDoc } from 'firebase/firestore';
 
-export default function Header () {
+
+export default function Header() {
   const [showDropdown, setShowDropdown] = useState(false);
+  const [userProfile, setUserProfile] = useState(null); // To store user's profile data
   const { currentUser } = useAuth(); 
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
-   
-  // Function to handle logout and redirect
+  
+  // Fetch the user's profile data (like their profile picture) when they log in
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      if (currentUser) {
+        const userDocRef = doc(db, 'users', currentUser.uid);
+        const userDocSnap = await getDoc(userDocRef);
+        if (userDocSnap.exists()) {
+          setUserProfile(userDocSnap.data());
+        }
+      }
+    };
+    fetchUserProfile();
+  }, [currentUser]);
+
   const handleLogout = async () => {
     try {
       await auth.signOut(); 
@@ -34,9 +45,7 @@ export default function Header () {
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   return (
@@ -49,7 +58,6 @@ export default function Header () {
       </Link>
       <div className="relative w-full max-w-md hidden md:block">
         <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-            {/* Using the custom SearchIcon component */}
             <SearchIcon />
         </div>
         <input
@@ -59,43 +67,50 @@ export default function Header () {
         />
       </div>
       <div className="flex items-center gap-2">
-        {/* Using the custom icon components */}
-        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><MessageSquareIcon /></button>
-        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"><BellIcon /></button>
+        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"><MessageSquareIcon /></button>
+        <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"><BellIcon /></button>
+        
         {currentUser && (
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setShowDropdown(!showDropdown)}
-              className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors border-none outline-none focus:outline-none ring-0 focus:ring-0"
+              className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center overflow-hidden"
             >
-              <UserIcon />
+              {/* Show profile picture if available, otherwise show default icon */}
+              {userProfile?.profilePictureUrl ? (
+                <img src={userProfile.profilePictureUrl} alt="Profile" className="w-full h-full object-cover" />
+              ) : (
+                <UserIcon />
+              )}
             </button>
-            {showDropdown && (
-             <div
-              className="absolute right-0 mt-2 w-48 bg-gray-800 rounded-md shadow-lg py-1 z-50"
-              onMouseLeave={() => {
-              // Start 4s timer to close
-              const timeout = setTimeout(() => {
-              setShowDropdown(false);
-              }, 3000);
 
-             // If user re-enters, cancel the timer
-             const cancelClose = () => clearTimeout(timeout);
-             dropdownRef.current?.addEventListener("mouseenter", cancelClose, { once: true });
-             }}
-             >
-                <button
-                  onClick={handleLogout}
-                  className="w-full text-center px-4 py-2 text-md text-gray-300 hover:bg-gray-700 hover:text-white"
+            <AnimatePresence>
+              {showDropdown && (
+               <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="absolute right-0 mt-2 w-48 bg-slate-800 rounded-md shadow-lg py-1 z-50 border border-white/10"
                 >
-                  Logout
-                </button>
-              </div>
-            )}
+                  <Link to={`/app/profile/${userProfile?.username}`} onClick={() => setShowDropdown(false)} className="block w-full text-left px-4 py-2 text-md text-gray-300 hover:bg-gray-700 hover:text-white">
+                    View Profile
+                  </Link>
+                  <Link to="/app/settings" onClick={() => setShowDropdown(false)} className="block w-full text-left px-4 py-2 text-md text-gray-300 hover:bg-gray-700 hover:text-white">
+                    Settings
+                  </Link>
+                  <div className="border-t border-gray-700 my-1"></div>
+                  <button
+                    onClick={handleLogout}
+                    className="w-full text-left px-4 py-2 text-md text-red-400 hover:bg-red-500/20 hover:text-red-300"
+                  >
+                    Logout
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
       </div>
     </header>
   );
 }
-

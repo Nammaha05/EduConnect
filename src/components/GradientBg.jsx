@@ -15,6 +15,7 @@ export default function GradientBg() {
             .animation-delay-2 { animation-delay: -15s; }
             .animation-duration-slow { animation-duration: 45s; }
             `}</style>
+
             <div className="absolute top-[-10%] left-[20%] w-[70rem] h-[70rem] bg-fuchsia-600/20 rounded-full blur-[200px]"></div>
     
             {/* Mid Blob (soft blue center) */}
