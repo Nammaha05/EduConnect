@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase.jsx';
-import { collection, getDocs } from 'firebase/firestore';
-import CommunityCard from '../components/CommunityCard.jsx'; // We will create this next
+import { collection, onSnapshot } from 'firebase/firestore';
+import CommunityCard from '../components/CommunityCard.jsx';
 import { LoaderCircle } from 'lucide-react';
 
 const DiscoverPage = () => {
@@ -9,20 +9,26 @@ const DiscoverPage = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchCommunities = async () => {
-      setLoading(true);
-      try {
-        const querySnapshot = await getDocs(collection(db, "communities"));
-        const communitiesList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const communitiesRef = collection(db, "communities");
+
+    // Real-time listener
+    const unsubscribe = onSnapshot(
+      communitiesRef,
+      (snapshot) => {
+        const communitiesList = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
         setCommunities(communitiesList);
-      } catch (error) {
+        setLoading(false);
+      },
+      (error) => {
         console.error("Error fetching communities: ", error);
-      } finally {
         setLoading(false);
       }
-    };
+    );
 
-    fetchCommunities();
+    return () => unsubscribe(); // Cleanup on unmount
   }, []);
 
   return (
@@ -39,7 +45,9 @@ const DiscoverPage = () => {
               <CommunityCard key={community.id} community={community} />
             ))
           ) : (
-            <p className="text-gray-400 col-span-full text-center">No communities have been created yet.</p>
+            <p className="text-gray-400 col-span-full text-center">
+              No communities have been created yet.
+            </p>
           )}
         </div>
       )}
@@ -48,4 +56,3 @@ const DiscoverPage = () => {
 };
 
 export default DiscoverPage;
-    
