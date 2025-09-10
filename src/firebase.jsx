@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration is pulled from your .env file.
@@ -19,12 +19,9 @@ const app = initializeApp(firebaseConfig);
 
 // Initialize and export the Firebase services so they can be used throughout the app
 export const auth = getAuth(app);
-<<<<<<<<< Temporary merge branch 1
 export const db = getFirestore(app);
-export const storage = getStorage(app);
-=========
 export const storage = getStorage(app);
 
 // ✅ Export helpers properly
 export { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp };
->>>>>>>>> Temporary merge branch 2
+
