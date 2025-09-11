@@ -53,8 +53,6 @@ const CreatePostPage = () => {
               .filter(d => d.exists())
               .map(d => ({ id: d.id, ...d.data() }));
             setJoinedCommunities(communities);
-          } else {
-            setError("⚠️ You need to join a community before creating a post.");
           }
         }
 
@@ -139,8 +137,9 @@ const CreatePostPage = () => {
     setError('');
     setSuccess('');
 
-    if (!communityId || !title.trim()) {
-      setError('Community and title are required.');
+    // Check that at least a title and one tag are present. Community is now optional.
+    if (!title.trim() || !selectedTags.length) {
+      setError('A title and at least one tag are required for your post.');
       setIsLoading(false);
       return;
     }
@@ -153,23 +152,33 @@ const CreatePostPage = () => {
       }
 
       // Save post to Firestore
-      await addDoc(collection(db, 'posts'), {
-        communityId,
+      const postData = {
         title: title.trim(),
         content: content.trim(),
         tags: selectedTags,
         authorId: currentUser.uid,
         createdAt: serverTimestamp(),
         imageUrl,
-      });
+      };
 
-      // Increment community post count
-      await updateDoc(doc(db, 'communities', communityId), {
-        postCount: increment(1),
-      });
+      // Add communityId only if one was selected
+      if (communityId) {
+        postData.communityId = communityId;
+      }
 
-      setSuccess("✅ Post created successfully!");
-      setTimeout(() => navigate(`/app/community/${communityId}`), 1200); // Smooth redirect
+      await addDoc(collection(db, 'posts'), postData);
+
+      // Increment community post count only if a community was selected
+      if (communityId) {
+        await updateDoc(doc(db, 'communities', communityId), {
+          postCount: increment(1),
+        });
+        setSuccess("✅ Post created successfully!");
+        setTimeout(() => navigate(`/app/community/${communityId}`), 1200); // Smooth redirect
+      } else {
+        setSuccess("✅ Individual post created successfully!");
+        setTimeout(() => navigate(`/app`), 1200); // Redirect to homepage for individual posts
+      }
 
     } catch (err) {
       console.error("Post creation error:", err);
@@ -202,16 +211,15 @@ const CreatePostPage = () => {
             {/* Community Dropdown */}
             <div>
               <label htmlFor="community" className="block text-sm font-medium text-gray-300 mb-2">
-                Choose a community <span className="text-red-400">*</span>
+                Choose a community (optional)
               </label>
               <select
                 id="community"
                 value={communityId}
                 onChange={(e) => setCommunityId(e.target.value)}
-                required
                 className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all"
               >
-                <option value="" disabled>Select a community...</option>
+                <option value="">My Post (No Community)</option>
                 {joinedCommunities.length === 0 && (
                   <option disabled>No communities joined yet</option>
                 )}
