@@ -6,9 +6,9 @@ const TagSelectorModal = ({ isOpen, onClose, availableTags, selectedTags, onTagS
   const [searchTerm, setSearchTerm] = useState('');
 
   // Filter tags based on the search term
-  const filteredTags = availableTags.filter(tag => 
-    tag.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredTags = availableTags.filter(tag =>
+  typeof tag.name === 'string' && tag.name.toLowerCase().includes(searchTerm.toLowerCase())
+);
 
   const handleTagClick = (tagName) => {
   onTagSelect(prevTags => {
