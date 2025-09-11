@@ -15,6 +15,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash } from 'lucide-react';
 import { debounce } from 'lodash';
+import TagSelectorModal from '../components/TagSelectorModal'; //  import your modal
 
 const CommunityCreationPage = () => {
   const { currentUser } = useAuth();
@@ -28,12 +29,18 @@ const CommunityCreationPage = () => {
   const [success, setSuccess] = useState('');
   const [nameError, setNameError] = useState('');
   const [isCheckingName, setIsCheckingName] = useState(false);
+  const [title, setTitle] = useState('');
+  const [isTagModalOpen, setIsTagModalOpen] = useState(false);
 
-  // ✅ One centralized errors object
+  // if you want to use the modal's onTagSelect callback
+  // (modal calls onTagSelect with updated tags)
+
+  // One centralized errors object
   const [errors, setErrors] = useState({
     communityName: '',
     description: '',
     tags: '',
+    title: ''
   });
 
   // Refs for auto-scroll
@@ -47,7 +54,7 @@ const CommunityCreationPage = () => {
     'Game Development', 'UX/UI Design', 'Cloud Computing', 'Networking'
   ];
 
-  // 🔍 Debounced uniqueness check
+  //  Debounced uniqueness check
   const checkCommunityNameUniqueness = debounce(async (name) => {
     if (!name || name.trim().length < 2) {
       setNameError('');
@@ -129,6 +136,11 @@ const CommunityCreationPage = () => {
       return;
     }
 
+    if (!title.trim()) {
+    setErrors(prev => ({ ...prev, title: 'Title is required.' }));
+    return;
+    }
+
     // ✅ Description validation
     if (!description.trim()) {
       setErrors((prev) => ({ ...prev, description: 'Description is required.' }));
@@ -148,6 +160,7 @@ const CommunityCreationPage = () => {
     try {
       const communityData = {
         communityName: communityName.trim(),
+        title,
         description,
         ownerId: currentUser.uid,
         moderatorIds: [currentUser.uid],
@@ -220,6 +233,30 @@ const CommunityCreationPage = () => {
             )}
           </div>
 
+          {/* Title */}
+         <div className="mb-6">
+         <label htmlFor="title" className="block text-lg font-medium text-gray-400 mb-2">
+         Title
+         </label>
+         <input
+         type="text"
+         id="title"
+         value={title}
+         onChange={(e) => {
+         setTitle(e.target.value);
+         setErrors((prev) => ({ ...prev, title: '' })); // ✅ clear error on typing
+        }}
+         className={`w-full px-4 py-2 rounded-md bg-gray-700 focus:outline-none focus:ring-2 ${
+         errors.title
+         ? 'border-red-500 focus:ring-red-500'
+         : 'border-gray-600 focus:ring-purple-500'
+        }`}
+         placeholder="Enter a title for your community"
+         required
+        />
+         {errors.title && <p className="text-red-400 mt-2 text-sm">{errors.title}</p>}
+        </div>
+
           {/* Description */}
           <div className="mb-6" ref={descriptionRef}>
             <label htmlFor="description" className="block text-lg font-medium text-gray-400 mb-2">Description</label>
@@ -242,27 +279,45 @@ const CommunityCreationPage = () => {
             {errors.description && <p className="text-red-400 mt-2 text-sm">{errors.description}</p>}
           </div>
 
-          {/* Tags */}
+          {/* Tags (Modal-based) */}
           <div className="mb-6" ref={tagsRef}>
-            <h3 className="text-lg font-medium text-gray-400 mb-2">Community Tags</h3>
-            <p className="text-sm text-gray-500 mb-4">Select at least one tag that best represents your community's topic.</p>
-            <div className="flex flex-wrap gap-2">
-              {availableTags.map((tag) => (
-                <span
-                  key={tag}
-                  onClick={() => handleTagSelection(tag)}
-                  className={`px-4 py-2 rounded-full cursor-pointer transition-all duration-200 text-sm font-medium
-                    ${selectedTags.includes(tag)
-                      ? 'bg-purple-900 text-white hover:bg-purple-700'
-                      : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                    }`}
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-            {errors.tags && <p className="text-red-400 mt-2 text-sm">{errors.tags}</p>}
-          </div>
+          <h3 className="text-lg font-medium text-gray-400 mb-2">Community Tags</h3>
+          <p className="text-sm text-gray-500 mb-4">Select at least one tag that best represents your community's topic.</p>
+
+          <button
+          type="button"
+          onClick={() => setIsTagModalOpen(true)}
+          className="bg-gray-700 hover:bg-gray-600 text-gray-200 px-4 py-2 rounded-lg transition-colors"
+          >
+          Choose Tags
+         </button>
+
+         {/* Show selected tags */}
+         {selectedTags.length > 0 && (
+         <div className="flex flex-wrap gap-2 mt-3">
+         {selectedTags.map(tag => (
+         <span
+          key={tag}
+          className="px-4 py-1 bg-purple-900 text-white rounded-full text-sm"
+         >
+          {tag}
+        </span>
+        ))}
+        </div>
+        )}
+
+        {errors.tags && <p className="text-red-400 mt-2 text-sm">{errors.tags}</p>}
+
+        {/* Modal */}
+        <TagSelectorModal
+        isOpen={isTagModalOpen}
+        onClose={() => setIsTagModalOpen(false)}
+        availableTags={availableTags.map(tag => ({ id: tag, name: tag }))} // modal expects {id, name}
+        selectedTags={selectedTags}
+        onTagSelect={setSelectedTags} // modal will handle toggling tags
+        />
+       </div>
+
 
           {/* Rules */}
           <div className="mb-6">
