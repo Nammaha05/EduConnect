@@ -2,7 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import GradientBg from "./GradientBg.jsx";
 import Header from "./Header.jsx";
-import LeftSidebar from "./LeftSidebar.jsx";
+import LeftSidebar from "./LeftSideBar.jsx";
 import RightSidebar from "./RightSidebar.jsx";
 
 // This is the main component that assembles the page layout.
