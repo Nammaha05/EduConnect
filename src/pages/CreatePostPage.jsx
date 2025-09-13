@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, addDoc, serverTimestamp, updateDoc, increment } from 'firebase/firestore';
@@ -9,6 +9,9 @@ import TagSelectorModal from '../components/TagSelectorModal'; // Tag selection 
 const CreatePostPage = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const { communityId: routeCommunityId } = useParams();
+
+  
 
   // ----------------------
   // State for data & form
@@ -22,7 +25,8 @@ const CreatePostPage = () => {
   const [isTagModalOpen, setIsTagModalOpen] = useState(false); // Controls tag modal visibility
 
   // Form State
-  const [communityId, setCommunityId] = useState(''); // Selected community
+  const [communityId, setCommunityId] = useState(routeCommunityId || '');
+  const [selectedCommunity, setSelectedCommunity] = useState(communityId || "");
   const [title, setTitle] = useState(''); // Post title
   const [content, setContent] = useState(''); // Post content
   const [selectedTags, setSelectedTags] = useState([]); // Tags chosen by user
@@ -157,6 +161,7 @@ const CreatePostPage = () => {
         content: content.trim(),
         tags: selectedTags,
         authorId: currentUser.uid,
+        authorName: currentUser.displayName || "Anonymous",
         createdAt: serverTimestamp(),
         imageUrl,
       };
@@ -209,27 +214,67 @@ const CreatePostPage = () => {
           <form onSubmit={handleSubmit} className="space-y-6">
 
             {/* Community Dropdown */}
-            <div>
+            {/* <div>
               <label htmlFor="community" className="block text-sm font-medium text-gray-300 mb-2">
                 Choose a community (optional)
               </label>
-              <select
-                id="community"
-                value={communityId}
-                onChange={(e) => setCommunityId(e.target.value)}
-                className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all"
-              >
-                <option value="">My Post (No Community)</option>
-                {joinedCommunities.length === 0 && (
-                  <option disabled>No communities joined yet</option>
-                )}
-                {joinedCommunities.map(comm => (
-                  <option key={comm.id} value={comm.id} className="bg-slate-700 text-gray-200">
-                    {comm.communityName}
-                  </option>
-                ))}
-              </select>
+              {routeCommunityId ? (
+                <p className="text-gray-400 text-sm mb-2">
+                  Posting to this community
+                </p>
+              ) : (
+                <select
+                  id="community"
+                  value={communityId}
+                  onChange={(e) => setCommunityId(e.target.value)}
+                  className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all"
+                >
+                  <option value="">My Post (No Community)</option>
+                  {joinedCommunities.length === 0 && (
+                    <option disabled>No communities joined yet</option>
+                  )}
+                  {joinedCommunities.map(comm => (
+                    <option key={comm.id} value={comm.id} className="bg-slate-700 text-gray-200">
+                      {comm.communityName}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div> */}
+            {/* Community Selection */}
+            <div>
+              {routeCommunityId ? (
+                <div className="p-4 bg-slate-700/40 border border-purple-500/40 rounded-lg">
+                  <p className="text-gray-300 text-sm mb-1">Posting to</p>
+                  <h2 className="text-xl font-semibold text-white">
+                    {joinedCommunities.find(c => c.id === routeCommunityId)?.communityName || "Selected Community"}
+                  </h2>
+                </div>
+              ) : (
+                <>
+                  <label htmlFor="community" className="block text-sm font-medium text-gray-300 mb-2">
+                    Choose a community (optional)
+                  </label>
+                  <select
+                    id="community"
+                    value={communityId}
+                    onChange={(e) => setCommunityId(e.target.value)}
+                    className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all"
+                  >
+                    <option value="">My Post (No Community)</option>
+                    {joinedCommunities.length === 0 && (
+                      <option disabled>No communities joined yet</option>
+                    )}
+                    {joinedCommunities.map(comm => (
+                      <option key={comm.id} value={comm.id} className="bg-slate-700 text-gray-200">
+                        {comm.communityName}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
             </div>
+
 
             {/* Title */}
             <div>

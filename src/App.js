@@ -16,7 +16,7 @@ import HomePage from './pages/HomePage.jsx';
 import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
 import DiscoverPage from './components/DiscoverPage.jsx';
 import CreatePostPage from './pages/CreatePostPage.jsx';
-
+import CommunityPage from './pages/CommunityPage.jsx';
 
 
 
@@ -48,6 +48,10 @@ function App() {
             <Route path="create-community" element={<CommunityCreationPage />} />
             <Route path="discover" element={<DiscoverPage />} />
             <Route path="create-post" element={<CreatePostPage />} />
+            <Route path="/app/create-post/:communityId" element={<CreatePostPage />} />
+
+            {/* Community Feed (dynamic communityId) */}
+            <Route path="community/:communityId" element={<CommunityPage />} />
 
             {/* Add future protected pages here, for example: */}
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
