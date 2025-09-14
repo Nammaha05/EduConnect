@@ -10,12 +10,15 @@ import {
   getDocs,
   doc,
   getDoc,
+  updateDoc,
   addDoc,
   deleteDoc,
-  serverTimestamp
+  arrayUnion,
+  arrayRemove,
+  increment,
 } from "firebase/firestore";
 import { db, auth } from "../firebase"; // 👈 make sure this exports your Firestore instance
-
+import { useAuth } from "../context/AuthContext";
 // --- CONFIG ---
 const POSTS_PER_PAGE = 10;
 
@@ -59,7 +62,10 @@ const PostCard = ({ post }) => {
 export default function CommunityPage() {
   const { communityId } = useParams(); // 👈 safer than props
   const [community, setCommunity] = useState(null);
-  const [isMember, setIsMember] = useState(false); // later hook into membership logic
+  const [isJoined, setIsJoined] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const { currentUser } = useAuth();
+
 
   const [posts, setPosts] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -106,23 +112,35 @@ useEffect(() => {
   fetchCommunity();
 }, [communityId]);
 
+// useEffect(() => {
+//   const checkMembership = async () => {
+//     if (!auth.currentUser) return;
+
+//     const membersRef = collection(db, "communityMembers");
+//     const q = query(
+//       membersRef,
+//       where("communityId", "==", communityId),
+//       where("userId", "==", auth.currentUser.uid)
+//     );
+
+//     const snapshot = await getDocs(q);
+//     setIsMember(!snapshot.empty);
+//   };
+
+//   checkMembership();
+// }, [communityId]);
 useEffect(() => {
-  const checkMembership = async () => {
-    if (!auth.currentUser) return;
-
-    const membersRef = collection(db, "communityMembers");
-    const q = query(
-      membersRef,
-      where("communityId", "==", communityId),
-      where("userId", "==", auth.currentUser.uid)
-    );
-
-    const snapshot = await getDocs(q);
-    setIsMember(!snapshot.empty);
+  const checkIfJoined = async () => {
+    if (!currentUser || !communityId) return;
+    const userDocRef = doc(db, "users", currentUser.uid);
+    const userDocSnap = await getDoc(userDocRef);
+    if (userDocSnap.exists()) {
+      const userData = userDocSnap.data();
+      setIsJoined(userData.joinedCommunitiesIDs?.includes(communityId));
+    }
   };
-
-  checkMembership();
-}, [communityId]);
+  checkIfJoined();
+}, [currentUser, communityId]);
 
 
   // Fetch posts
@@ -204,35 +222,34 @@ useEffect(() => {
     fetchPosts(true);
   }, [communityId]);
 
-  const handleJoin = async () => {
-  if (!auth.currentUser) return;
+const handleJoinLeave = async () => {
+  if (!currentUser || isProcessing) return;
+  setIsProcessing(true);
 
-  await addDoc(collection(db, "communityMembers"), {
-    communityId,
-    userId: auth.currentUser.uid,
-    role: "member",
-    joinedAt: new Date(),
-  });
-  setIsMember(true);
+  const userDocRef = doc(db, "users", currentUser.uid);
+  const communityDocRef = doc(db, "communities", communityId);
+
+  try {
+    if (isJoined) {
+      await updateDoc(userDocRef, {
+        joinedCommunitiesIDs: arrayRemove(communityId),
+      });
+      await updateDoc(communityDocRef, { numMembers: increment(-1) });
+      setIsJoined(false);
+    } else {
+      await updateDoc(userDocRef, {
+        joinedCommunitiesIDs: arrayUnion(communityId),
+      });
+      await updateDoc(communityDocRef, { numMembers: increment(1) });
+      setIsJoined(true);
+    }
+  } catch (error) {
+    console.error("Error joining/leaving community:", error);
+  } finally {
+    setIsProcessing(false);
+  }
 };
 
-const handleLeave = async () => {
-  if (!auth.currentUser) return;
-
-  const membersRef = collection(db, "communityMembers");
-  const q = query(
-    membersRef,
-    where("communityId", "==", communityId),
-    where("userId", "==", auth.currentUser.uid)
-  );
-
-  const snapshot = await getDocs(q);
-  snapshot.forEach(async (docSnap) => {
-    await deleteDoc(doc(db, "communityMembers", docSnap.id));
-  });
-
-  setIsMember(false);
-};
 
 
   return (
@@ -255,14 +272,26 @@ const handleLeave = async () => {
             >
                 {isMember ? "Leave" : "Join"}
             </button> */}
-            <button
+            {/* <button
                 onClick={isMember ? handleLeave : handleJoin}
                 className={`px-4 py-2 rounded-lg text-white font-medium ${
                     isMember ? "bg-gray-600 hover:bg-gray-500" : "bg-indigo-600 hover:bg-indigo-500"
                 }`}
             >
                 {isMember ? "Joined" : "Join"}
+            </button> */}
+            <button
+            onClick={handleJoinLeave}
+            disabled={isProcessing || community?.ownerId === currentUser?.uid}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors duration-300 ${
+                isJoined
+                ? "bg-gray-700 text-gray-300 flex items-center justify-center gap-2"
+                : "bg-indigo-600 hover:bg-indigo-500 text-white"
+            } ${isProcessing || community?.ownerId === currentUser?.uid ? "opacity-50 cursor-not-allowed" : ""}`}
+            >
+                {isJoined ? "Joined" : "Join"}
             </button>
+
 
             <button onClick={() => navigate(`/app/create-post/${communityId}`)} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-medium">
                 Create Post
