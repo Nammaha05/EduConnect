@@ -10,6 +10,7 @@ const CommunityCard = ({ community }) => {
   const [isJoined, setIsJoined] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   
+  // ✅ Check if user already joined this community
   useEffect(() => {
     const checkIfJoined = async () => {
       if (!currentUser) return;
@@ -23,6 +24,7 @@ const CommunityCard = ({ community }) => {
     checkIfJoined();
   }, [currentUser, community.id]);
 
+  // ✅ Handles join/leave action
   const handleJoinLeave = async () => {
     if (!currentUser || isProcessing) return;
     setIsProcessing(true);
@@ -46,27 +48,41 @@ const CommunityCard = ({ community }) => {
   };
 
   return (
-    <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-6 flex flex-col justify-between border border-white/10 transition-all duration-300 hover:border-purple-500/50">
-      <div>
-        <Link to={`/app/community/${community.id}`}>
-          <h3 className="text-xl font-bold text-white mb-2 hover:underline ">{community.communityName}</h3>
-        </Link>
-        <p className="text-sm text-gray-400 mb-4 h-[4.5rem] line-clamp-3">
-          {community.description}
-        </p>
-        <div className="flex items-center text-sm text-gray-400 mb-4">
-          <Users size={16} className="mr-2" />
-          <span>{community.numMembers} Members</span>
-        </div>
-      </div>
-      <button
-        onClick={handleJoinLeave}
-        disabled={isProcessing || community.ownerId === currentUser?.uid}
-        className={`w-full font-semibold py-2 rounded-lg transition-colors duration-300 ${isJoined ? 'bg-gray-700 text-gray-300 flex items-center justify-center gap-2' : 'bg-purple-600 text-white hover:bg-purple-700'} ${isProcessing || community.ownerId === currentUser?.uid ? 'opacity-50 cursor-not-allowed' : ''}`}
-      >
-        {isJoined ? <><Check size={18}/> Joined</> : 'Join'}
-      </button>
+    <div className="w-full bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 flex items-center justify-between border border-white/10 hover:border-purple-500/50 transition-all duration-300">
+  {/* Left: Avatar */}
+  <div className="flex items-center gap-3 min-w-0">
+    <div className="flex-shrink-0 w-12 h-12 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-lg">
+      {community.communityName?.charAt(0).toUpperCase()}
     </div>
+
+    {/* Middle: Info */}
+    <div className="min-w-0">
+      <Link to={`/app/community/${community.id}`}>
+        <h3 className="text-base font-bold text-white hover:underline truncate">
+          {community.communityName}
+        </h3>
+      </Link>
+      <p className="text-sm text-gray-400 line-clamp-2">
+        {community.description || "No description"}
+      </p>
+      <p className="text-xs text-gray-500">{community.numMembers} Members</p>
+    </div>
+  </div>
+
+  {/* Right: Join button */}
+  <button
+    onClick={handleJoinLeave}
+    disabled={isProcessing || community.ownerId === currentUser?.uid}
+    className={`ml-4 px-4 py-1.5 rounded-lg font-semibold text-sm transition-colors duration-300 
+      ${isJoined 
+        ? 'bg-gray-700 text-gray-300 flex items-center gap-1' 
+        : 'bg-purple-600 text-white hover:bg-purple-700'} 
+      ${isProcessing || community.ownerId === currentUser?.uid ? 'opacity-50 cursor-not-allowed' : ''}`}
+  >
+    {isJoined ? <><Check size={16}/> Joined</> : 'Join'}
+  </button>
+</div>
+
   );
 };
 

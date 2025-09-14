@@ -39,7 +39,7 @@ const DiscoverPage = () => {
           <LoaderCircle className="w-12 h-12 text-purple-400 animate-spin" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="flex flex-col gap-4">
           {communities.length > 0 ? (
             communities.map(community => (
               <CommunityCard key={community.id} community={community} />
