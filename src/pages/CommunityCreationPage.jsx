@@ -13,7 +13,7 @@ import {
   arrayUnion,
 } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Trash } from 'lucide-react';
+import { Plus, Trash, X, LoaderCircle, } from 'lucide-react';
 import { debounce } from 'lodash';
 import TagSelectorModal from '../components/TagSelectorModal'; //  import your modal
 
@@ -23,11 +23,15 @@ const CommunityCreationPage = () => {
 
   const [communityName, setCommunityName] = useState('');
   const [description, setDescription] = useState('');
+  const [isFetching, setIsFetching] = useState(true); // Loading state while fetching form data
+  const [availabletags, setAvailabletags] = useState([]); // All available tags from Firestore
   const [selectedTags, setSelectedTags] = useState([]);
+  
   const [rules, setRules] = useState(['']); 
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
   const [nameError, setNameError] = useState('');
+  const [error, setError] = useState(''); // Error messages
   const [isCheckingName, setIsCheckingName] = useState(false);
   const [title, setTitle] = useState('');
   const [isTagModalOpen, setIsTagModalOpen] = useState(false);
@@ -48,11 +52,7 @@ const CommunityCreationPage = () => {
   const descriptionRef = useRef(null);
   const tagsRef = useRef(null);
 
-  const availableTags = [
-    'Java', 'Python', 'Web Development', 'React', 'Data Science',
-    'Machine Learning', 'AI', 'Cybersecurity', 'Mobile Development',
-    'Game Development', 'UX/UI Design', 'Cloud Computing', 'Networking'
-  ];
+  
 
   //  Debounced uniqueness check
   const checkCommunityNameUniqueness = debounce(async (name) => {
@@ -83,12 +83,36 @@ const CommunityCreationPage = () => {
   }, 1000);
 
   useEffect(() => {
+    if (!currentUser) return;
+    
     checkCommunityNameUniqueness(communityName);
+    
+     const fetchData = async () => {
+    try {
+      setIsFetching(true);
+      // Fetch all tags from Firestore
+      const tagsCollectionRef = collection(db, 'tags');
+      const tagsSnapshot = await getDocs(tagsCollectionRef);
+      const tagsList = tagsSnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setAvailabletags(tagsList);
+    } catch (err) {
+      console.error("Error fetching form data:", err);
+      setError("Failed to load form data.");
+    } finally {
+      setIsFetching(false);
+    }
+  };
 
+  fetchData();
     return () => {
       checkCommunityNameUniqueness.cancel();
     };
-  }, [communityName]);
+    
+    
+  }, [currentUser, communityName]);
 
   const handleTagSelection = (tag) => {
     setSelectedTags((prevTags) => {
@@ -104,6 +128,8 @@ const CommunityCreationPage = () => {
       return newTags;
     });
   };
+
+  
 
   const handleRuleChange = (index, value) => {
     const newRules = [...rules];
@@ -202,6 +228,7 @@ const CommunityCreationPage = () => {
   };
 
   return (
+    <>
     <div className="min-h-screen from-[#4c3a7a] via-[#5c4a8d] to-[#3a2a60] text-white flex items-center justify-center py-12">
       <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-8 shadow-xl w-full max-w-4xl mx-4 my-8 border border-white/10">
         <h2 className="text-3xl font-bold text-center text-gray-200 mb-6">Create a New Community</h2>
@@ -255,6 +282,7 @@ const CommunityCreationPage = () => {
          required
         />
          {errors.title && <p className="text-red-400 mt-2 text-sm">{errors.title}</p>}
+        
         </div>
 
           {/* Description */}
@@ -279,44 +307,37 @@ const CommunityCreationPage = () => {
             {errors.description && <p className="text-red-400 mt-2 text-sm">{errors.description}</p>}
           </div>
 
-          {/* Tags (Modal-based) */}
-          <div className="mb-6" ref={tagsRef}>
-          <h3 className="text-lg font-medium text-gray-400 mb-2">Community Tags</h3>
-          <p className="text-sm text-gray-500 mb-4">Select at least one tag that best represents your community's topic.</p>
+          {/* Tags */}
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-2">Community Tags</label>
+              <div className="p-3 bg-white/5 border border-white/20 rounded-lg">
+                <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
+                  {selectedTags.length === 0 && (
+                    <p className="text-gray-400 text-sm">No tags selected</p>
+                  )}
+                  {selectedTags.map(tag => (
+                    <div key={tag} className="flex items-center gap-2 bg-purple-600/50 text-white px-3 py-1 rounded-full text-sm">
+                      <span>{tag}</span>
+                      <button type="button" onClick={() => setSelectedTags(selectedTags.filter(t => t !== tag))}>
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsTagModalOpen(true)}
+                  className="w-full text-purple-300 font-semibold hover:bg-white/10 py-2 rounded-lg transition-colors"
+                >
+                  Add Tags
+                </button>
+              </div>
+            </div>
 
-          <button
-          type="button"
-          onClick={() => setIsTagModalOpen(true)}
-          className="bg-gray-700 hover:bg-gray-600 text-gray-200 px-4 py-2 rounded-lg transition-colors"
-          >
-          Choose Tags
-         </button>
-
-         {/* Show selected tags */}
-         {selectedTags.length > 0 && (
-         <div className="flex flex-wrap gap-2 mt-3">
-         {selectedTags.map(tag => (
-         <span
-          key={tag}
-          className="px-4 py-1 bg-purple-900 text-white rounded-full text-sm"
-         >
-          {tag}
-        </span>
-        ))}
-        </div>
-        )}
 
         {errors.tags && <p className="text-red-400 mt-2 text-sm">{errors.tags}</p>}
 
-        {/* Modal */}
-        <TagSelectorModal
-        isOpen={isTagModalOpen}
-        onClose={() => setIsTagModalOpen(false)}
-        availableTags={availableTags.map(tag => ({ id: tag, name: tag }))} // modal expects {id, name}
-        selectedTags={selectedTags}
-        onTagSelect={setSelectedTags} // modal will handle toggling tags
-        />
-       </div>
+        
 
 
           {/* Rules */}
@@ -355,17 +376,35 @@ const CommunityCreationPage = () => {
           </div>
 
           {/* Submit */}
-          <div className="text-center">
+          <div className="flex justify-end gap-4 pt-4">
+                <button
+                type="button"
+                onClick={() => navigate('/app')}
+                className="bg-gray-700 text-white font-semibold py-2 px-6 rounded-lg hover:bg-gray-600 transition-colors"
+              >
+                Cancel
+               </button>
             <button
               type="submit"
               className="w-full md:w-auto px-8 py-3 rounded-md font-bold transition-colors duration-200 bg-purple-500 hover:bg-purple-600"
             >
+              {loading ? <LoaderCircle className="animate-spin mr-2" /> : null}
               {loading ? 'Creating...' : 'Create Community'}
             </button>
           </div>
         </form>
+        
       </div>
     </div>
+    {/* Tag Selector Modal */}
+      <TagSelectorModal
+        isOpen={isTagModalOpen}
+        onClose={() => setIsTagModalOpen(false)}
+        availableTags={availabletags}
+        selectedTags={selectedTags}
+        onTagSelect={setSelectedTags}
+      />
+    </>
   );
 };
 
