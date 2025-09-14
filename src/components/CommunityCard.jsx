@@ -48,7 +48,7 @@ const CommunityCard = ({ community }) => {
   return (
     <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-6 flex flex-col justify-between border border-white/10 transition-all duration-300 hover:border-purple-500/50">
       <div>
-        <Link to={`/community/${community.id}`}>
+        <Link to={`/app/community/${community.id}`}>
           <h3 className="text-xl font-bold text-white mb-2 hover:underline ">{community.communityName}</h3>
         </Link>
         <p className="text-sm text-gray-400 mb-4 h-[4.5rem] line-clamp-3">
