@@ -4,8 +4,9 @@ import { UserPlus, Camera, LoaderCircle, CheckCircle2, XCircle } from 'lucide-re
 import { useNavigate } from 'react-router-dom';
 // Correcting the import paths to be more robust
 import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase'; 
+import { db, auth } from '../firebase'; 
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { updateProfile } from 'firebase/auth';
 
 // Debounce hook for username check
 const useDebounce = (value, delay) => {
@@ -134,6 +135,13 @@ const ProfileSetupPage = () => {
 
       await setDoc(userDocRef, userProfile);
       await setDoc(usernameDocRef, usernameMapping);
+
+      // Update Firebase Auth displayName as well
+      if (auth.currentUser) {
+        await updateProfile(auth.currentUser, {
+          displayName: displayName
+        });
+      }
 
       navigate('/app'); 
 

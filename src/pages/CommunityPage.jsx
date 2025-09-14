@@ -129,6 +129,7 @@ useEffect(() => {
 
 //   checkMembership();
 // }, [communityId]);
+
 useEffect(() => {
   const checkIfJoined = async () => {
     if (!currentUser || !communityId) return;

@@ -18,6 +18,7 @@ const CreatePostPage = () => {
   // ----------------------
   const [joinedCommunities, setJoinedCommunities] = useState([]); // Communities user has joined
   const [availableTags, setAvailableTags] = useState([]); // All available tags from Firestore
+  const [userDisplayName, setUserDisplayName] = useState(''); // User's display name from Firestore
   const [isFetching, setIsFetching] = useState(true); // Loading state while fetching form data
   const [isLoading, setIsLoading] = useState(false); // Loading state while submitting post
   const [error, setError] = useState(''); // Error messages
@@ -49,7 +50,10 @@ const CreatePostPage = () => {
         const userDocSnap = await getDoc(userDocRef);
 
         if (userDocSnap.exists()) {
-          const communityIds = userDocSnap.data().joinedCommunitiesIDs || [];
+          const userData = userDocSnap.data();
+          setUserDisplayName(userData.displayName || 'Anonymous');
+          
+          const communityIds = userData.joinedCommunitiesIDs || [];
           if (communityIds.length > 0) {
             const communityPromises = communityIds.map(id => getDoc(doc(db, 'communities', id)));
             const communityDocs = await Promise.all(communityPromises);
@@ -161,7 +165,7 @@ const CreatePostPage = () => {
         content: content.trim(),
         tags: selectedTags,
         authorId: currentUser.uid,
-        authorName: currentUser.displayName || "Anonymous",
+        authorName: userDisplayName || "Anonymous",
         createdAt: serverTimestamp(),
         imageUrl,
       };
