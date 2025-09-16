@@ -159,8 +159,14 @@ const ProfileSetupPage = () => {
         updatedAt: serverTimestamp(),
       };
 
-      await setDoc(userDocRef, userProfile);
+      
       if (!isEditing) {
+        await setDoc(userDocRef, userProfile,{ merge: true });
+      }
+      else {
+
+      // On first create, initialize joinedCommunitiesIDs to an empty array if not present
+      await setDoc(userDocRef, { joinedCommunitiesIDs: [], ...userProfile }, { merge: true });
         await setDoc(usernameDocRef, { uid: currentUser.uid });
 
       // Update Firebase Auth displayName as well
