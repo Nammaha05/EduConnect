@@ -4,7 +4,7 @@ import GradientBg from "./GradientBg.jsx";
 import LightGradientBg from './LightGradientBg.jsx';
 import Header from "./Header.jsx";
 import LightHeader from "./LightHeader.jsx";
-import LeftSideBar from "./LeftSideBar.jsx";
+import LeftSideBar from "./LeftSidebar.jsx";
 import LLeftSideBar from './LLeftSideBar.jsx';
 import RightSidebar from "./RightSidebar.jsx";
 import LRightSidebar from './LRightSidebar.jsx';
