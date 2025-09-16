@@ -2,19 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { UserPlus, Camera, LoaderCircle, CheckCircle2, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-// Correcting the import paths to be more robust
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase'; 
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
-// Debounce hook for username check
+// Debounce hook
 const useDebounce = (value, delay) => {
   const [debouncedValue, setDebouncedValue] = useState(value);
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedValue(value);
     }, delay);
-    return () => { clearTimeout(handler); };
+    return () => clearTimeout(handler);
   }, [value, delay]);
   return debouncedValue;
 };
@@ -38,8 +37,34 @@ const ProfileSetupPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingUsername, setIsCheckingUsername] = useState(false);
   const [isUsernameAvailable, setIsUsernameAvailable] = useState(null);
+  const [isEditing, setIsEditing] = useState(false); // 👈 profile edit mode
   const debouncedUsername = useDebounce(username, 500);
 
+  // ✅ Load existing profile if available
+  useEffect(() => {
+    const fetchProfile = async () => {
+      if (!currentUser) return;
+      try {
+        const userDocRef = doc(db, 'users', currentUser.uid);
+        const docSnap = await getDoc(userDocRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setUsername(data.username || '');
+          setDisplayName(data.displayName || '');
+          setDob(data.dob || '');
+          setBio(data.bio || '');
+          setSelectedTags(data.selectedTags || []);
+          setImagePreview(data.profilePictureUrl || '');
+          setIsEditing(true); // 👈 already profile exists → edit mode
+        }
+      } catch (err) {
+        console.error("Error fetching profile:", err);
+      }
+    };
+    fetchProfile();
+  }, [currentUser]);
+
+  // ✅ Username availability check
   const checkUsernameAvailability = useCallback(async (uname) => {
     if (uname.length > 3) {
       setIsCheckingUsername(true);
@@ -59,19 +84,25 @@ const ProfileSetupPage = () => {
   }, []);
 
   useEffect(() => {
-    checkUsernameAvailability(debouncedUsername);
-  }, [debouncedUsername, checkUsernameAvailability]);
+    if (!isEditing) {
+      checkUsernameAvailability(debouncedUsername);
+    }
+  }, [debouncedUsername, checkUsernameAvailability, isEditing]);
 
+  // ✅ Tag selection
   const handleTagClick = (tag) => {
-    setSelectedTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
+    setSelectedTags(prev =>
+      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
+    );
   };
 
+  // ✅ Image change
   const handleImageChange = (e) => {
     setError('');
     const file = e.target.files[0];
     if (file) {
       const allowedTypes = ['image/jpeg', 'image/png'];
-      const maxSizeInBytes = 2 * 1024 * 1024; // 2MB
+      const maxSizeInBytes = 2 * 1024 * 1024;
       if (!allowedTypes.includes(file.type)) return setError('Invalid file type. Please select a JPG or PNG.');
       if (file.size > maxSizeInBytes) return setError('File is too large. Maximum size is 2MB.');
       setProfileImage(file);
@@ -79,38 +110,37 @@ const ProfileSetupPage = () => {
     }
   };
 
+  // ✅ Save / Update profile
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!currentUser) return setError("You must be logged in to create a profile.");
+
     const today = new Date();
     const birthDate = new Date(dob);
     let age = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
     if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
     if (age < 13) return setError("You must be at least 13 years old.");
-    if (!isUsernameAvailable && username.length > 3) return setError("Username is already taken.");
-    if (!currentUser) return setError("You must be logged in to create a profile.");
+
+    if (!isEditing && !isUsernameAvailable && username.length > 3) {
+      return setError("Username is already taken.");
+    }
 
     setIsLoading(true);
 
     try {
-      let imageUrl = '';
+      let imageUrl = imagePreview || '';
       if (profileImage) {
         const formData = new FormData();
         formData.append('file', profileImage);
         formData.append('upload_preset', 'edu_connect_profiles'); 
-        
         const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.REACT_APP_CLOUDINARY_CLOUD_NAME}/image/upload`, {
           method: 'POST',
           body: formData,
         });
-
         const data = await response.json();
-        if (data.secure_url) {
-          imageUrl = data.secure_url;
-        } else {
-          throw new Error('Image upload failed.');
-        }
+        if (data.secure_url) imageUrl = data.secure_url;
       }
 
       const userDocRef = doc(db, 'users', currentUser.uid);
@@ -118,24 +148,23 @@ const ProfileSetupPage = () => {
 
       const userProfile = {
         uid: currentUser.uid,
-        username: username,
-        displayName: displayName,
+        username,
+        displayName,
         email: currentUser.email,
-        dob: dob,
-        bio: bio,
-        selectedTags: selectedTags,
-        profilePictureUrl: imageUrl || '',
-        createdAt: serverTimestamp(),
-      };
-      
-      const usernameMapping = {
-        uid: currentUser.uid,
+        dob,
+        bio,
+        selectedTags,
+        profilePictureUrl: imageUrl,
+        updatedAt: serverTimestamp(),
       };
 
       await setDoc(userDocRef, userProfile);
-      await setDoc(usernameDocRef, usernameMapping);
+      if (!isEditing) {
+        await setDoc(usernameDocRef, { uid: currentUser.uid });
+      }
 
-      navigate('/app'); 
+      setIsEditing(true); // after save → edit mode
+      navigate('/app');
 
     } catch (err) {
       setError("Failed to save profile. Please try again.");
@@ -145,7 +174,9 @@ const ProfileSetupPage = () => {
     }
   };
 
+  // ✅ Username status icon
   const UsernameStatusIcon = () => {
+    if (isEditing) return null;
     if (isCheckingUsername) return <LoaderCircle className="animate-spin text-gray-400" size={20} />;
     if (username.length > 3) {
       if (isUsernameAvailable) return <CheckCircle2 className="text-green-400" size={20} />;
@@ -155,16 +186,16 @@ const ProfileSetupPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#4c3a7a] via-[#5c4a8d] to-[#3a2a60] text-gray-100 font-josefin flex flex-col items-center justify-center p-6">
+    <div className="min-h-screen bg-gradient-to-br from-[#4c3a7a] via-[#5c4a8d] to-[#3a2a60] text-gray-100 font-josefin p-6">
       <motion.div 
-        className="w-full max-w-2xl p-8 bg-white/10 rounded-2xl backdrop-blur-md border border-white/20 shadow-xl"
+        className="w-full max-w-2xl mx-auto mt-10 p-8 bg-white/10 rounded-2xl backdrop-blur-md border border-white/20 shadow-xl"
         initial={{ y: 50, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.8, ease: 'easeOut' }}
       >
         <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold text-white">Set Up Your Profile</h1>
-            <p className="text-gray-300 mt-2">Welcome! Let's get your profile ready.</p>
+          <h1 className="text-4xl font-bold text-white">{isEditing ? "Edit Your Profile" : "Set Up Your Profile"}</h1>
+          <p className="text-gray-300 mt-2">{isEditing ? "Update your information below." : "Welcome! Let's get your profile ready."}</p>
         </div>
         
         {error && <p className="bg-red-500/30 text-white text-center p-3 rounded-lg mb-4">{error}</p>}
@@ -175,7 +206,7 @@ const ProfileSetupPage = () => {
               <div className="w-32 h-32 rounded-full bg-white/10 border-2 border-dashed border-white/30 flex items-center justify-center transition-all group-hover:border-white">
                 {imagePreview ? <img src={imagePreview} alt="Preview" className="w-full h-full rounded-full object-cover" /> : <UserPlus className="w-16 h-16 text-white/50 transition-all group-hover:text-white" />}
                 <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Camera className="w-8 h-8 text-white" />
+                  <Camera className="w-8 h-8 text-white" />
                 </div>
               </div>
             </label>
@@ -186,7 +217,7 @@ const ProfileSetupPage = () => {
             <div>
               <label htmlFor="username" className="block text-sm font-medium text-gray-300 mb-2">Unique Username <span className="text-red-400">*</span></label>
               <div className="relative">
-                <input type="text" id="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g., student_dev01" required pattern="^[a-zA-Z0-9_.]+$" title="Only letters, numbers, underscores, and periods." className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all" />
+                <input type="text" id="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g., student_dev01" required disabled={isEditing} className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all disabled:opacity-50" />
                 <div className="absolute inset-y-0 right-0 flex items-center pr-3"><UsernameStatusIcon /></div>
               </div>
             </div>
@@ -211,13 +242,15 @@ const ProfileSetupPage = () => {
             <label className="block text-sm font-medium text-gray-300 mb-2">Select Your Interests <span className="text-red-400">*</span></label>
             <p className="text-xs text-gray-400 mb-4">Choose at least 3. This helps us personalize your feed from day one!</p>
             <div className="flex flex-wrap gap-3">
-              {popularTags.map(tag => <button key={tag} type="button" onClick={() => handleTagClick(tag)} className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${selectedTags.includes(tag) ? 'bg-white text-[#3a2a60]' : 'bg-white/10 text-white hover:bg-white/20'}`}>{tag}</button>)}
+              {popularTags.map(tag => (
+                <button key={tag} type="button" onClick={() => handleTagClick(tag)} className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${selectedTags.includes(tag) ? 'bg-white text-[#3a2a60]' : 'bg-white/10 text-white hover:bg-white/20'}`}>{tag}</button>
+              ))}
             </div>
           </div>
           
           <div className="pt-4">
-            <button type="submit" className="w-full bg-white text-[#3a2a60] font-bold py-3 px-8 rounded-lg shadow-2xl flex items-center justify-center transition-all transform hover:scale-105 disabled:opacity-50 disabled:scale-100" disabled={selectedTags.length < 3 || isLoading || !isUsernameAvailable}>
-              {isLoading ? (<><LoaderCircle className="animate-spin mr-2" /> Saving...</>) : "Complete Profile"}
+            <button type="submit" className="w-full bg-white text-[#3a2a60] font-bold py-3 px-8 rounded-lg shadow-2xl flex items-center justify-center transition-all transform hover:scale-105 disabled:opacity-50 disabled:scale-100" disabled={selectedTags.length < 3 || isLoading || (!isEditing && !isUsernameAvailable)}>
+              {isLoading ? (<><LoaderCircle className="animate-spin mr-2" /> Saving...</>) : (isEditing ? "Update Profile" : "Complete Profile")}
             </button>
           </div>
         </form>
@@ -227,4 +260,3 @@ const ProfileSetupPage = () => {
 };
 
 export default ProfileSetupPage;
-

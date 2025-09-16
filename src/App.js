@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 
 // Import Layouts and Components
 import AppLayout from './components/AppLayout.jsx'; 
 import ProtectedRoute from './components/ProtectedRoute.jsx'; 
+import Header from './components/Header.jsx';
+import GradientBg from "./components/GradientBg.jsx";
+import LightGradientBg from "./components/LightGradientBg.jsx";
 
 // Import Pages (assuming all page files are now .jsx for consistency)
 import WelcomePage from './pages/WelcomePage.jsx';
@@ -17,13 +20,39 @@ import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
 import DiscoverPage from './components/DiscoverPage.jsx';
 import CreatePostPage from './pages/CreatePostPage.jsx';
 import CommunityPage from './pages/CommunityPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 
 
 
 function App() {
+  
+// ✅ Step 1: Load theme from localStorage or default to true
+  const [darkMode, setDarkMode] = useState(() => {
+    const saved = localStorage.getItem("darkMode");
+    return saved ? JSON.parse(saved) : true;
+  });
+
+  // ✅ Step 2: Save theme to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem("darkMode", JSON.stringify(darkMode));
+  }, [darkMode]);
   return (
+    <div
+  className={
+    darkMode
+      ? "bg-gradient-to-br from-slate-900 via-purple-900 to-black text-white min-h-screen"
+      : "bg-gradient-to-br from-white via-gray-100 to-gray-300 text-gray-900 min-h-screen"
+  }
+>
     <AuthProvider>
       <BrowserRouter>
+      <div className="relative min-h-screen">
+      {/* Gradient switch based on theme */}
+          {darkMode ? <GradientBg /> : <LightGradientBg />}  
+       {/* Foreground content */}
+          <div className="relative z-10">
+        <Header />
         <Routes>
           {/* Public routes that DON'T use the main app layout */}
           <Route path="/" element={<WelcomePage />} />
@@ -37,7 +66,7 @@ function App() {
             path="/app" 
             element={
               <ProtectedRoute>
-                <AppLayout />
+                <AppLayout darkMode={darkMode} setDarkMode={setDarkMode}  />
               </ProtectedRoute>
             }
           >
@@ -52,6 +81,8 @@ function App() {
 
             {/* Community Feed (dynamic communityId) */}
             <Route path="community/:communityId" element={<CommunityPage />} />
+            <Route path="/app/profile/:username" element={<ProfilePage />} />
+            <Route path="/app/settings" element={<SettingsPage darkMode={darkMode} setDarkMode={setDarkMode}/>}/>
 
             {/* Add future protected pages here, for example: */}
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
@@ -61,8 +92,13 @@ function App() {
            
 
         </Routes>
+        </div>
+        </div>
       </BrowserRouter>
+       
     </AuthProvider>
+   </div>
+
   );
 }
 

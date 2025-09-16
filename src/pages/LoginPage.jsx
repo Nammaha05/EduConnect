@@ -37,7 +37,7 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#4c3a7a] via-[#5c4a8d] to-[#3a2a60] text-gray-100 font-josefin flex flex-col items-center justify-center p-6">
+<div className="min-h-screen bg-gradient-to-br from-[#4c3a7a] via-[#5c4a8d] to-[#3a2a60] text-gray-100 font-josefin flex flex-col items-center p-6 pt-24">
       
       <Link to="/" className="text-center mb-10 group">
         <BookOpen className="w-16 h-16 text-white mx-auto mb-4 group-hover:scale-110 transition-transform" />

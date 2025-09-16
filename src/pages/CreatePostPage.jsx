@@ -198,6 +198,7 @@ const CreatePostPage = () => {
   // ----------------------
   return (
     <>
+     
       <div className="w-full bg-slate-800/50 backdrop-blur-lg rounded-lg p-8 border border-white/10">
         <h1 className="text-3xl font-bold text-white mb-6 border-b border-white/10 pb-4">Create a Post</h1>
         
@@ -384,7 +385,8 @@ const CreatePostPage = () => {
           </form>
         )}
       </div>
-
+      <rightforpost/>
+      
       {/* Tag Selector Modal */}
       <TagSelectorModal
         isOpen={isTagModalOpen}
