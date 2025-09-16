@@ -3,8 +3,9 @@ import { motion } from 'framer-motion';
 import { UserPlus, Camera, LoaderCircle, CheckCircle2, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase'; 
+import { db, auth } from '../firebase'; 
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { updateProfile } from 'firebase/auth';
 
 // Debounce hook
 const useDebounce = (value, delay) => {
@@ -161,6 +162,13 @@ const ProfileSetupPage = () => {
       await setDoc(userDocRef, userProfile);
       if (!isEditing) {
         await setDoc(usernameDocRef, { uid: currentUser.uid });
+
+      // Update Firebase Auth displayName as well
+      if (auth.currentUser) {
+        await updateProfile(auth.currentUser, {
+          displayName: displayName
+        });
+      }
       }
 
       setIsEditing(true); // after save → edit mode

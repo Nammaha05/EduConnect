@@ -44,7 +44,7 @@ const TagSelectorModal = ({ isOpen, onClose, availableTags, selectedTags, onTagS
         >
           {/* Header */}
           <div className="flex-shrink-0 flex justify-between items-center p-4 border-b border-white/10">
-            <h2 className="text-xl font-bold text-white">Add tags to your post</h2>
+            <h2 className="text-xl font-bold text-white">Add tags </h2>
             <button onClick={onClose} className="p-2 rounded-full text-gray-400 hover:bg-gray-700">
               <X size={20} />
             </button>
