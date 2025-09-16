@@ -87,7 +87,7 @@ function App() {
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
           </Route>
 
-           <Route path="/" element={<HomePage />} />
+           {/* <Route path="/" element={<HomePage />} /> */}
            
 
         </Routes>

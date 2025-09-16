@@ -6,13 +6,28 @@ import {
 } from "../icons/index.jsx";
 
 
+
+
 export default function PostCard ({ post }) {
+  const formatTime = (timestamp) => {
+  if (!timestamp) return "Just now";
+    try {
+      const date = timestamp.toDate(); // Firestore Timestamp → JS Date
+      return date.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+    } catch {
+    return "Just now";
+    }
+  };
     return (
     <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg mb-4 border border-white/10 transition-all duration-300 hover:border-purple-500/50 flex flex-col gap-3 p-4">
       {/* Content section */}
       <div className="flex-grow">
         <p className="text-xs text-gray-400 mb-2">
-          Posted in <a href="#" className="font-semibold text-purple-400 hover:underline">r/{post.community}</a> by u/{post.author} • {post.time}
+          Posted in <a href="#" className="font-semibold text-purple-400 hover:underline">r/{post.communityName}</a> by u/{post.authorName || post.authorId?.slice(0, 8)} • {formatTime(post.createdAt)}
         </p>
         <h3 className="text-lg font-bold mb-2 text-gray-100">{post.title}</h3>
         
