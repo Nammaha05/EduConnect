@@ -146,8 +146,10 @@ const ProfileSetupPage = () => {
 
       const userDocRef = doc(db, 'users', currentUser.uid);
       const usernameDocRef = doc(db, 'usernames', username.toLowerCase());
-
+       const prevSnap = await getDoc(userDocRef);
+      const prevData = prevSnap.exists() ? prevSnap.data() : {};
       const userProfile = {
+        ...prevData,
         uid: currentUser.uid,
         username,
         displayName,
@@ -159,9 +161,10 @@ const ProfileSetupPage = () => {
         updatedAt: serverTimestamp(),
       };
 
-      
+     await setDoc(userDocRef, userProfile, { merge: true });
+
       if (!isEditing) {
-        await setDoc(userDocRef, userProfile,{ merge: true });
+        await setDoc(usernameDocRef, { uid: currentUser.uid });
       }
       else {
 
