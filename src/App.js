@@ -5,7 +5,6 @@ import { AuthProvider } from './context/AuthContext.jsx';
 // Import Layouts and Components
 import AppLayout from './components/AppLayout.jsx'; 
 import ProtectedRoute from './components/ProtectedRoute.jsx'; 
-import Header from './components/Header.jsx';
 import GradientBg from "./components/GradientBg.jsx";
 import LightGradientBg from "./components/LightGradientBg.jsx";
 
@@ -52,7 +51,7 @@ function App() {
           {darkMode ? <GradientBg /> : <LightGradientBg />}  
        {/* Foreground content */}
           <div className="relative z-10">
-        <Header />
+        
         <Routes>
           {/* Public routes that DON'T use the main app layout */}
           <Route path="/" element={<WelcomePage />} />
