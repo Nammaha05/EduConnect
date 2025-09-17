@@ -77,7 +77,7 @@ function App() {
             <Route path="discover" element={<DiscoverPage />} />
             <Route path="create-post" element={<CreatePostPage />} />
             <Route path="/app/create-post/:communityId" element={<CreatePostPage />} />
-
+            <Route path="/app/community/:communityId/edit" element={<CommunityCreationPage />} />
             {/* Community Feed (dynamic communityId) */}
             <Route path="community/:communityId" element={<CommunityPage />} />
             <Route path="/app/profile/:username" element={<ProfilePage />} />

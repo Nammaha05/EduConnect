@@ -5,7 +5,7 @@ import { db } from '../firebase.jsx';
 // Import onSnapshot for real-time updates
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 
-const LeftSideBar = () => {
+const LeftSidebar = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const [joinedCommunities, setJoinedCommunities] = useState([]);
@@ -98,4 +98,4 @@ const LeftSideBar = () => {
   );
 };
 
-export default LeftSideBar;
+export default LeftSidebar;
