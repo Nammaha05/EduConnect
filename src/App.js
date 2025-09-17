@@ -21,6 +21,7 @@ import CreatePostPage from './pages/CreatePostPage.jsx';
 import CommunityPage from './pages/CommunityPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import PostPage from './pages/PostPage.jsx';
 
 
 
@@ -78,6 +79,10 @@ function App() {
             <Route path="create-post" element={<CreatePostPage />} />
             <Route path="/app/create-post/:communityId" element={<CreatePostPage />} />
             <Route path="/app/community/:communityId/edit" element={<CommunityCreationPage />} />
+
+            {/* NEW → Dedicated Post Page */}
+            <Route path="post/:postId" element={<PostPage />} />
+
             {/* Community Feed (dynamic communityId) */}
             <Route path="community/:communityId" element={<CommunityPage />} />
             <Route path="/app/profile/:username" element={<ProfilePage />} />
