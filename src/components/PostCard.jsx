@@ -27,11 +27,11 @@ export default function PostCard ({ post }) {
       {/* Content section */}
       <div className="flex-grow">
         <p className="text-xs text-gray-400 mb-2">
-          Posted in <a href="#" className="font-semibold text-purple-400 hover:underline">r/{post.communityName}</a> by u/{post.authorName || post.authorId?.slice(0, 8)} • {formatTime(post.createdAt)}
+          Posted in <a href="#" className="font-semibold text-purple-400 hover:underline">r/{post.communityName || post.communityId}</a> by u/{post.authorName || post.authorId?.slice(0, 8)} • {formatTime(post.createdAt)}
         </p>
         <h3 className="text-lg font-bold mb-2 text-gray-100">{post.title}</h3>
         
-        {post.type === 'image' && post.imageUrl && (
+        {post.imageUrl && (
             <div className="my-2 rounded-lg overflow-hidden max-h-96">
                 <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover"/>
             </div>
