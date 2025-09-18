@@ -81,9 +81,9 @@ export default function PostCard({ post }) {
       <div className="flex-grow cursor-pointer" onClick={handleOpenPost}>
         <p className="text-xs text-gray-400 mb-2">
           Posted in{" "}
-          <span className="font-semibold text-purple-400 hover:underline">
+          <a href={`/app/community/${post.communityId}`} className="font-semibold text-purple-400 hover:underline">
             r/{post.communityName || post.communityId}
-          </span>{" "}
+          </a>{" "}
           by u/{post.authorName || post.authorId?.slice(0, 8)} • {formatTime(post.createdAt)}
         </p>
         <h3 className="text-lg font-bold mb-2 text-gray-100">{post.title}</h3>

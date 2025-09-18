@@ -179,9 +179,9 @@ export default function PostPage() {
           {/* Post Header */}
           <p className="text-xs text-gray-400 mb-2">
             Posted in{" "}
-            <span className="font-semibold text-purple-400">
+            <a href={`/app/community/${post.communityId}`} className="font-semibold text-purple-400">
               r/{post.communityName || post.communityId}
-            </span>{" "}
+            </a>{" "}
             by u/{post.authorName || post.authorId?.slice(0, 8)} •{" "}
             {formatTime(post.createdAt)}
           </p>
