@@ -76,7 +76,7 @@ function App() {
             {/* The Community Creation page is a nested route inside the app layout */}
             <Route path="create-community" element={<CommunityCreationPage />} />
             <Route path="discover" element={<DiscoverPage />} />
-            <Route path="create-post" element={<CreatePostPage />} />
+            <Route path="/app/create-post" element={<CreatePostPage />} />
             <Route path="/app/create-post/:communityId" element={<CreatePostPage />} />
             <Route path="/app/community/:communityId/edit" element={<CommunityCreationPage />} />
 
