@@ -14,7 +14,7 @@ const HomeRightSidebar = () => {
         </p>
         <div className="flex flex-col gap-2">
           <button
-            onClick={() => navigate("/app/create-post")}
+            onClick={() => navigate('/app/create-post')}
             className="bg-purple-600 w-full text-white font-semibold py-2 rounded-full hover:bg-purple-700 transition-colors"
           >
             Create Post
