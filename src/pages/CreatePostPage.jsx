@@ -2,7 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase';
-import { doc, getDoc, collection, getDocs, addDoc, serverTimestamp, updateDoc, increment } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  collection,
+  getDocs,
+  addDoc,
+  serverTimestamp,
+  updateDoc,
+  increment,
+} from 'firebase/firestore';
 import { ImagePlus, LoaderCircle, X } from 'lucide-react';
 import TagSelectorModal from '../components/TagSelectorModal';
 
@@ -48,27 +57,28 @@ const CreatePostPage = () => {
 
           const communityIds = userData.joinedCommunitiesIDs || [];
           if (communityIds.length > 0) {
-            const communityPromises = communityIds.map(id => getDoc(doc(db, 'communities', id)));
+            const communityPromises = communityIds.map((id) =>
+              getDoc(doc(db, 'communities', id))
+            );
             const communityDocs = await Promise.all(communityPromises);
             const communities = communityDocs
-              .filter(d => d.exists())
-              .map(d => ({ id: d.id, ...d.data() }));
+              .filter((d) => d.exists())
+              .map((d) => ({ id: d.id, ...d.data() }));
             setJoinedCommunities(communities);
-
-            // ⚠️ REMOVED: The logic to set the first community as default.
-            // This ensures no community is selected by default.
           }
         }
 
         // Fetch all tags from Firestore
         const tagsCollectionRef = collection(db, 'tags');
         const tagsSnapshot = await getDocs(tagsCollectionRef);
-        const tagsList = tagsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const tagsList = tagsSnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
         setAvailableTags(tagsList);
-
       } catch (err) {
-        console.error("Error fetching form data:", err);
-        setError("Failed to load form data.");
+        console.error('Error fetching form data:', err);
+        setError('Failed to load form data.');
       } finally {
         setIsFetching(false);
       }
@@ -84,8 +94,10 @@ const CreatePostPage = () => {
     if (file) {
       const allowedTypes = ['image/jpeg', 'image/png'];
       const maxSizeInBytes = 5 * 1024 * 1024; // 5MB
-      if (!allowedTypes.includes(file.type)) return setError('Invalid file type. Please select a JPG or PNG.');
-      if (file.size > maxSizeInBytes) return setError('File is too large. Maximum size is 5MB.');
+      if (!allowedTypes.includes(file.type))
+        return setError('Invalid file type. Please select a JPG or PNG.');
+      if (file.size > maxSizeInBytes)
+        return setError('File is too large. Maximum size is 5MB.');
       setImageFile(file);
       setImagePreview(URL.createObjectURL(file));
     }
@@ -106,19 +118,22 @@ const CreatePostPage = () => {
     const uploadPreset = process.env.REACT_APP_CLOUDINARY_UPLOAD_PRESET;
 
     if (!cloudName || !uploadPreset) {
-      throw new Error("Missing Cloudinary configuration in .env file");
+      throw new Error('Missing Cloudinary configuration in .env file');
     }
 
     const formData = new FormData();
-    formData.append("file", file);
-    formData.append("upload_preset", uploadPreset);
+    formData.append('file', file);
+    formData.append('upload_preset', uploadPreset);
 
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-      method: "POST",
-      body: formData,
-    });
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+      {
+        method: 'POST',
+        body: formData,
+      }
+    );
 
-    if (!res.ok) throw new Error("Cloudinary upload failed");
+    if (!res.ok) throw new Error('Cloudinary upload failed');
 
     const data = await res.json();
     return data.secure_url;
@@ -149,15 +164,26 @@ const CreatePostPage = () => {
         imageUrl = await uploadImageToCloudinary(imageFile);
       }
 
+      const selectedCommunity = joinedCommunities.find(
+        (c) => c.id === communityId
+      );
+      const communityName = selectedCommunity?.communityName || communityId;
+
       const postData = {
         title: title.trim(),
         content: content.trim(),
         tags: selectedTags,
         authorId: currentUser.uid,
-        authorName: userDisplayName || "Anonymous",
+        authorName: userDisplayName || 'Anonymous',
         createdAt: serverTimestamp(),
         imageUrl,
         communityId,
+        communityName,
+        commentsCount: 0,
+        upvotes: 0,
+        downvotes: 0,
+        upvoters: [],
+        downvoters: [],
       };
 
       await addDoc(collection(db, 'posts'), postData);
@@ -166,11 +192,10 @@ const CreatePostPage = () => {
         postCount: increment(1),
       });
 
-      setSuccess("✅ Post created successfully!");
+      setSuccess('✅ Post created successfully!');
       setTimeout(() => navigate(`/app/community/${communityId}`), 1200);
-
     } catch (err) {
-      console.error("Post creation error:", err);
+      console.error('Post creation error:', err);
       setError(`Failed to create post: ${err.message}`);
     } finally {
       setIsLoading(false);
@@ -180,13 +205,22 @@ const CreatePostPage = () => {
   // JSX UI
   return (
     <>
-     
       <div className="w-full bg-slate-800/50 backdrop-blur-lg rounded-lg p-8 border border-white/10">
-        <h1 className="text-3xl font-bold text-white mb-6 border-b border-white/10 pb-4">Create a Post</h1>
+        <h1 className="text-3xl font-bold text-white mb-6 border-b border-white/10 pb-4">
+          Create a Post
+        </h1>
 
         {/* Error / Success Messages */}
-        {error && <p className="bg-red-500/30 text-white text-center p-3 rounded-lg mb-4">{error}</p>}
-        {success && <p className="bg-green-500/30 text-white text-center p-3 rounded-lg mb-4">{success}</p>}
+        {error && (
+          <p className="bg-red-500/30 text-white text-center p-3 rounded-lg mb-4">
+            {error}
+          </p>
+        )}
+        {success && (
+          <p className="bg-green-500/30 text-white text-center p-3 rounded-lg mb-4">
+            {success}
+          </p>
+        )}
 
         {isFetching ? (
           <div className="flex items-center justify-center py-20 text-gray-400">
@@ -195,19 +229,22 @@ const CreatePostPage = () => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
-
             {/* Community Selection */}
             <div>
               {routeCommunityId ? (
                 <div className="p-4 bg-slate-700/40 border border-purple-500/40 rounded-lg">
                   <p className="text-gray-300 text-sm mb-1">Posting to</p>
                   <h2 className="text-xl font-semibold text-white">
-                    {joinedCommunities.find(c => c.id === routeCommunityId)?.communityName || "Selected Community"}
+                    {joinedCommunities.find((c) => c.id === routeCommunityId)
+                      ?.communityName || 'Selected Community'}
                   </h2>
                 </div>
               ) : (
                 <>
-                  <label htmlFor="community" className="block text-sm font-medium text-gray-300 mb-2">
+                  <label
+                    htmlFor="community"
+                    className="block text-sm font-medium text-gray-300 mb-2"
+                  >
                     Choose a community <span className="text-red-400">*</span>
                   </label>
                   <select
@@ -217,13 +254,20 @@ const CreatePostPage = () => {
                     required
                     className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-400 transition-all"
                   >
-                    {/* ✅ MODIFIED: Added placeholder option */}
-                    <option value="" disabled>Select a community</option> 
+                    <option value="" disabled>
+                      Select a community
+                    </option>
                     {joinedCommunities.length === 0 ? (
-                      <option value="" disabled>No communities joined yet</option>
+                      <option value="" disabled>
+                        No communities joined yet
+                      </option>
                     ) : (
-                      joinedCommunities.map(comm => (
-                        <option key={comm.id} value={comm.id} className="bg-slate-700 text-gray-200">
+                      joinedCommunities.map((comm) => (
+                        <option
+                          key={comm.id}
+                          value={comm.id}
+                          className="bg-slate-700 text-gray-200"
+                        >
                           {comm.communityName}
                         </option>
                       ))
@@ -235,7 +279,10 @@ const CreatePostPage = () => {
 
             {/* Title */}
             <div>
-              <label htmlFor="title" className="block text-sm font-medium text-gray-300 mb-2">
+              <label
+                htmlFor="title"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
                 Title <span className="text-red-400">*</span>
               </label>
               <input
@@ -251,7 +298,12 @@ const CreatePostPage = () => {
 
             {/* Content */}
             <div>
-              <label htmlFor="content" className="block text-sm font-medium text-gray-300 mb-2">Content</label>
+              <label
+                htmlFor="content"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
+                Content
+              </label>
               <textarea
                 id="content"
                 value={content}
@@ -264,16 +316,30 @@ const CreatePostPage = () => {
 
             {/* Tags */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">Tags</label>
+              <label className="block text-sm font-medium text-gray-300 mb-2">
+                Tags
+              </label>
               <div className="p-3 bg-white/5 border border-white/20 rounded-lg">
                 <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
                   {selectedTags.length === 0 && (
                     <p className="text-gray-400 text-sm">No tags selected</p>
                   )}
-                  {selectedTags.map(tag => (
-                    <div key={tag} className="flex items-center gap-2 bg-purple-600/50 text-white px-3 py-1 rounded-full text-sm">
-                      <span>{tag}</span>
-                      <button type="button" onClick={() => setSelectedTags(selectedTags.filter(t => t !== tag))}>
+                  {selectedTags.map((tag) => (
+                    <div
+                      key={tag}
+                      className="flex items-center gap-2 bg-purple-600/50 text-white px-3 py-1 rounded-full text-sm"
+                    >
+                      <span>{tag.name || tag}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedTags(
+                            selectedTags.filter(
+                              (t) => (t.id || t) !== (tag.id || tag)
+                            )
+                          )
+                        }
+                      >
                         <X size={14} />
                       </button>
                     </div>
@@ -296,7 +362,7 @@ const CreatePostPage = () => {
                 className="w-full cursor-pointer flex items-center justify-center gap-3 px-4 py-4 bg-white/5 border-2 border-dashed border-white/20 rounded-lg text-gray-300 hover:border-purple-400 hover:text-white transition-all"
               >
                 <ImagePlus size={20} />
-                <span>{imageFile ? "Change Image" : "Upload Image"}</span>
+                <span>{imageFile ? 'Change Image' : 'Upload Image'}</span>
               </label>
               <input
                 ref={imageInputRef}
@@ -308,7 +374,11 @@ const CreatePostPage = () => {
               />
               {imagePreview && (
                 <div className="mt-4 relative">
-                  <img src={imagePreview} alt="Preview" className="w-full max-h-80 rounded-lg object-contain bg-black/20" />
+                  <img
+                    src={imagePreview}
+                    alt="Preview"
+                    className="w-full max-h-80 rounded-lg object-contain bg-black/20"
+                  />
                   <button
                     type="button"
                     onClick={handleRemoveImage}
@@ -341,8 +411,7 @@ const CreatePostPage = () => {
           </form>
         )}
       </div>
-      <rightforpost/>
-      
+
       {/* Tag Selector Modal */}
       <TagSelectorModal
         isOpen={isTagModalOpen}
