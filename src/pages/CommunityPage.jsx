@@ -306,7 +306,7 @@ const handleJoinLeave = async () => {
                     : "bg-indigo-600 hover:bg-indigo-500 text-white"
                 } ${isProcessing || community?.ownerId === currentUser?.uid ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
-                    {isJoined ? "Joined" : "Join"}
+                    {isJoined ? "Leave" : "Join"}
                 </button>
 
                 <button onClick={() => navigate(`/app/create-post/${communityId}`)} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-medium">
