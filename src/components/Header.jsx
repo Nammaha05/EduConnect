@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SearchIcon, BellIcon, UserIcon, MessageSquareIcon } from "../icons/index.jsx";
 import { auth, db } from '../firebase.jsx'; 
 import { useAuth } from '../context/AuthContext.jsx';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 
 
 export default function Header() {
@@ -13,7 +13,45 @@ export default function Header() {
   const { currentUser } = useAuth(); 
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
-  
+
+  const [searchQuery, setSearchQuery] = useState("");
+const [searchResults, setSearchResults] = useState([]);
+const [showResults, setShowResults] = useState(false);
+
+const handleSearch = async () => {
+  if (!searchQuery.trim()) {
+    setSearchResults([]);
+    setShowResults(false);
+    return;
+  }
+
+  try {
+    const postsRef = collection(db, "posts");
+    const q = query(
+      postsRef,
+      where("title", ">=", searchQuery),
+      where("title", "<=", searchQuery + "\uf8ff")
+    );
+
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+      const results = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+      setSearchResults(results);
+      setShowResults(true);
+    } else {
+      setSearchResults([]);
+      setShowResults(true); // show "No results"
+    }
+  } catch (err) {
+    console.error("Search error:", err);
+  }
+};
+
+
   // Fetch the user's profile data (like their profile picture) when they log in
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -58,16 +96,45 @@ export default function Header() {
         </div>
         <h1 className="text-xl font-bold text-gray-100">EduConnect</h1>
       </Link>
-      <div className="relative w-full max-w-md hidden md:block">
-        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-            <SearchIcon />
-        </div>
-        <input
-          type="text"
-          placeholder="Search communities, posts..."
-          className="bg-gray-700 w-full rounded-full pl-12 pr-4 py-2.5 text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
-        />
-      </div>
+<div className="relative w-full max-w-md hidden md:block">
+  <div 
+    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
+    onClick={handleSearch} // 🔍 click search icon
+  >
+    <SearchIcon />
+  </div>
+  <input
+    type="text"
+    value={searchQuery}
+    onChange={(e) => setSearchQuery(e.target.value)}
+    onKeyDown={(e) => e.key === "Enter" && handleSearch()} // enter se bhi chale
+    placeholder="Search communities, posts..."
+    className="bg-gray-700 w-full rounded-full pl-12 pr-4 py-2.5 text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+  />
+  
+  {/* 🔽 Results Dropdown */}
+  {showResults && (
+    <div className="absolute mt-2 w-full bg-gray-800 rounded-lg shadow-lg max-h-60 overflow-y-auto z-50">
+      {searchResults.length > 0 ? (
+        searchResults.map((post) => (
+          <div
+            key={post.id}
+            className="px-4 py-2 text-gray-200 hover:bg-gray-700 cursor-pointer"
+            onClick={() => {
+              navigate(`/app/posts/${post.id}`);
+              setShowResults(false);
+            }}
+          >
+            {post.title}
+          </div>
+        ))
+      ) : (
+        <div className="px-4 py-2 text-gray-400">No posts found</div>
+      )}
+    </div>
+  )}
+</div>
+
       <div className="flex items-center gap-2">
         <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"><MessageSquareIcon /></button>
         <button className="p-2 rounded-full text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"><BellIcon /></button>
