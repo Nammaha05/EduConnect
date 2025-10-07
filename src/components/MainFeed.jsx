@@ -4,7 +4,7 @@ import SkeletonPostCard from "./SkeletonPostCard.jsx";
 export default function MainFeed({ posts, loading }) {
   if (loading && (!posts || posts.length === 0)) {
     return (
-      <div className="w-full lg:w-[42rem] p-4">
+      <div className="w-full">
         {Array.from({ length: 4 }).map((_, index) => (
           <SkeletonPostCard key={index} />
         ))}
@@ -17,7 +17,7 @@ export default function MainFeed({ posts, loading }) {
   }
 
   return (
-    <div className="w-full lg:w-[42rem] p-4">
+    <div className="w-full">
       {posts.map(post => (
         <PostCard key={post.id} post={post} />
       ))}

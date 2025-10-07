@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { ToastProvider } from './context/ToastContext.jsx';
 
 // Import Layouts and Components
 import AppLayout from './components/AppLayout.jsx'; 
@@ -22,6 +23,8 @@ import CommunityPage from './pages/CommunityPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import PostPage from './pages/PostPage.jsx';
+import StudyGroupPage from './features/StudyGroup/pages/StudyGroupPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 
 
 
@@ -46,7 +49,8 @@ function App() {
   }
 >
     <AuthProvider>
-      <BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter>
       <div className="relative min-h-screen">
       {/* Gradient switch based on theme */}
           {darkMode ? <GradientBg /> : <LightGradientBg />}  
@@ -85,6 +89,7 @@ function App() {
 
             {/* Community Feed (dynamic communityId) */}
             <Route path="community/:communityId" element={<CommunityPage />} />
+            <Route path="community/:communityId/study-group" element={<StudyGroupPage />} />
             <Route path="/app/profile/:username" element={<ProfilePage />} />
             <Route path="/app/settings" element={<SettingsPage darkMode={darkMode} setDarkMode={setDarkMode}/>}/>
 
@@ -92,14 +97,17 @@ function App() {
             {/* <Route path="community/:id" element={<CommunityPage />} /> */}
           </Route>
 
+          {/* 404 Page - must be last */}
+          <Route path="*" element={<NotFoundPage />} />
+
            {/* <Route path="/" element={<HomePage />} /> */}
-           
+
 
         </Routes>
         </div>
         </div>
-      </BrowserRouter>
-       
+        </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
    </div>
 
@@ -107,4 +115,3 @@ function App() {
 }
 
 export default App;
-

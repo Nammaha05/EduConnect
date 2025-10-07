@@ -9,17 +9,28 @@ module.exports = {
         josefin: ['"Josefin Sans"', 'sans-serif'],
       },
       keyframes: {
+        // Existing fade animation
         'fade-in-out': {
           '0%, 100%': { opacity: 0 },
           '10%, 90%': { opacity: 1 },
         },
+
+        // 🌈 New gradient background animation
+        'gradient-x': {
+          '0%, 100%': { backgroundPosition: '0% 50%' },
+          '50%': { backgroundPosition: '100% 50%' },
+        },
       },
       animation: {
+        // Existing toast animation
         'fade-in-out': 'fade-in-out 2s ease-in-out',
+
+        // 🌈 New gradient animation
+        'gradient-x': 'gradient-x 8s ease infinite',
       },
     },
   },
   plugins: [
     require('@tailwindcss/line-clamp'),
   ],
-}
+};
