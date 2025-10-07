@@ -286,7 +286,7 @@ const handleJoinLeave = async () => {
 
   return (
 
-      <div className="w-full lg:w-[42rem] p-4 text-white">
+      <div className="w-full p-4 text-white">
         {community ? (
           <div className="bg-slate-900 rounded-lg p-6 mb-6 border border-white/10">
             <div className="h-24 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg mb-4"></div>

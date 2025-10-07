@@ -17,6 +17,7 @@ const CommunityRightSidebar = () => {
   const [error, setError] = useState(null);
   const [isTruncated, setIsTruncated] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
+  const [isJoined, setIsJoined] = useState(false);
 
   const MAX_DESCRIPTION_LENGTH = 150;
 
@@ -80,8 +81,22 @@ const CommunityRightSidebar = () => {
     fetchCommunityAndUserData();
   }, [communityId, currentUser]);
 
+  useEffect(() => {
+    const checkIfJoined = async () => {
+      if (!currentUser || !communityId) return;
+      const userDocRef = doc(db, 'users', currentUser.uid);
+      const userDocSnap = await getDoc(userDocRef);
+      if (userDocSnap.exists()) {
+        const userData = userDocSnap.data();
+        setIsJoined(Array.isArray(userData.joinedCommunitiesIDs) && userData.joinedCommunitiesIDs.includes(communityId));
+      }
+    };
+    checkIfJoined();
+  }, [currentUser, communityId]);
+
   const toggleTruncate = () => setIsTruncated(!isTruncated);
   const handleEditClick = () => navigate(`/app/community/${communityId}/edit`);
+  const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study-group`);
 
   if (loading) return <SkeletonCommunityRightSidebar />;
   if (error) return <p className="text-center mt-8 text-red-400">{error}</p>;
@@ -123,8 +138,8 @@ const CommunityRightSidebar = () => {
         )}
 
         <div className="flex justify-start gap-4 text-sm font-medium mt-4">
-          <p>{community.postCount} posts</p>
-          <p>{community.numMembers} members</p>
+          <p>{community.postCount} Posts</p>
+          <p>{community.numMembers} Members</p>
         </div>
 
         {community.rules?.length > 0 && (
@@ -149,6 +164,20 @@ const CommunityRightSidebar = () => {
           </div>
         )}
       </div>
+
+      {/* Study Group */}
+      {isJoined && (
+        <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 mb-4 border border-white/10">
+          <h2 className="font-bold text-gray-200 text-lg mb-3">Study Group</h2>
+          <p className="text-sm text-gray-400 mb-4">Chat with community members in real-time</p>
+          <button
+            onClick={handleJoinStudyGroup}
+            className="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium transition-colors duration-300"
+          >
+            Study Group
+          </button>
+        </div>
+      )}
 
       {/* Footer */}
       <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 text-xs text-gray-400 border border-white/10">
