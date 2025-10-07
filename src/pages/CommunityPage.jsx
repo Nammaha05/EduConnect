@@ -11,13 +11,11 @@ import {
   doc,
   getDoc,
   updateDoc,
-  addDoc,
-  deleteDoc,
   arrayUnion,
   arrayRemove,
   increment,
 } from "firebase/firestore";
-import { db, auth } from "../firebase"; // 👈 make sure this exports your Firestore instance
+import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import PostCard from "../components/PostCard.jsx";
 import SkeletonCommunityHeader from "../components/SkeletonCommunityHeader.jsx";
@@ -77,9 +75,6 @@ export default function CommunityPage() {
   const [lastVisible, setLastVisible] = useState(null);
 
   const navigate = useNavigate();
-  const handleCreatePost = () => {
-    navigate(`/create-post/${communityId}`);
-  };
 
   const observer = useRef();
 
@@ -174,18 +169,10 @@ useEffect(() => {
           );
         }
 
-         
         console.log("Looking for posts in communityId:", communityId);
-        // snapshot.docs.forEach((doc) => {
-        //   console.log("Found doc:", doc.id, doc.data());
-        // });
-
-
 
         const snapshot = await getDocs(q);
 
-        // console.log("Docs returned:", snapshot.docs.length);
-        // snapshot.docs.forEach(doc => console.log(doc.id, doc.data()));
         console.log("Docs returned:", snapshot.docs.length);
         snapshot.docs.forEach((doc) => {
             const data = doc.data();
@@ -199,9 +186,8 @@ useEffect(() => {
            communityName: community?.communityName || communityId,
         }));
 
-        // 
-        const lastDoc = snapshot.docs.length > 0 
-        ? snapshot.docs[snapshot.docs.length - 1] 
+        const lastDoc = snapshot.docs.length > 0
+        ? snapshot.docs[snapshot.docs.length - 1]
         : null;
         setLastVisible(lastDoc);
 
@@ -218,7 +204,7 @@ useEffect(() => {
         setIsLoading(false);
       }
     },
-    [db,community, communityId, lastVisible, hasMore]
+    [community, communityId, lastVisible, hasMore]
   );
 
   // Initial load

@@ -1,16 +1,13 @@
 import React, { useState, useEffect } from "react";
 import MainFeed from "../components/MainFeed";
-import { collection, query, where, or, orderBy, limit, getDocs, getDoc, doc, startAfter } from "firebase/firestore";
-import { db, auth } from "../firebase"; // make sure you have this
-import { onAuthStateChanged } from "firebase/auth";
+import { collection, query, where, orderBy, limit, getDocs, getDoc, doc } from "firebase/firestore";
+import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 
 export default function HomePage() {
   const [posts, setPosts] = useState([]);
-  const [lastDoc, setLastDoc] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [hasMore, setHasMore] = useState(true);
-  const { currentUser } = useAuth(); 
+  const { currentUser } = useAuth();
 
   // useEffect(() => {
   //   const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -113,51 +110,12 @@ const postsWithNames = await Promise.all(
 
 
 
-  const loadPosts = async (joinedCommunities, selectedTags) => {
-  setLoading(true);
 
-  let postsArray = [];
-
-  // --- Query 1: by communities ---
-  if (joinedCommunities.length > 0) {
-    const communityQuery = query(
-      collection(db, "posts"),
-      where("communityId", "in", joinedCommunities.slice(0, 10)), // Firestore limit
-      orderBy("createdAt", "desc"),
-      limit(5)
-    );
-    const snap = await getDocs(communityQuery);
-    postsArray = [...postsArray, ...snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))];
-  }
-
-  // --- Query 2: by tags ---
-  if (selectedTags.length > 0) {
-    const tagQuery = query(
-      collection(db, "posts"),
-      where("tags", "array-contains-any", selectedTags.slice(0, 10)), // Firestore limit
-      orderBy("createdAt", "desc"),
-      limit(5)
-    );
-    const snap = await getDocs(tagQuery);
-    postsArray = [...postsArray, ...snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))];
-  }
-
-  // --- Merge + sort by createdAt ---
-  const uniquePosts = postsArray.filter(
-    (post, index, self) => index === self.findIndex((p) => p.id === post.id)
-  );
-
-  uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-
-  setPosts(uniquePosts);
-  setLoading(false);
-};
 
 
   return (
     <div>
       <MainFeed posts={posts} loading={loading} />
-      {!hasMore && <p className="text-gray-500 text-center">No more posts</p>}
     </div>
   );
 }

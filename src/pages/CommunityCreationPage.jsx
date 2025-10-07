@@ -40,7 +40,7 @@ const CommunityCreationPage = () => {
     const [success, setSuccess] = useState('');
     const [error, setError] = useState('');
     const [nameError, setNameError] = useState('');
-    const [isCheckingName, setIsCheckingName] = useState(false);
+
     const [isTagModalOpen, setIsTagModalOpen] = useState(false);
 
     // ----------------------------
@@ -74,7 +74,6 @@ const CommunityCreationPage = () => {
             setNameError('');
             return;
         }
-        setIsCheckingName(true);
         setNameError('');
         try {
             const communitiesRef = collection(db, 'communities');
@@ -86,8 +85,6 @@ const CommunityCreationPage = () => {
         } catch (err) {
             console.error('Error checking community name:', err);
             setNameError('Error checking name. Please try again.');
-        } finally {
-            setIsCheckingName(false);
         }
     }, 1000);
 
@@ -147,7 +144,7 @@ const CommunityCreationPage = () => {
             checkCommunityNameUniqueness(communityName);
             return () => checkCommunityNameUniqueness.cancel();
         }
-    }, [currentUser, communityId, communityName]);
+    }, [currentUser, communityId, communityName, checkCommunityNameUniqueness, navigate]);
 
     // ----------------------------
     // Handle rules add/remove
