@@ -338,7 +338,26 @@ export default function CommentSection({ postId }) {
 
       <CommentForm onSubmit={(content) => handleCreateComment(content)} />
 
-      {loading && <p className="text-gray-400 mt-4">Loading comments...</p>}
+      {loading && (
+        <div className="mt-4 space-y-4 animate-pulse">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="flex items-start gap-3">
+              <div className="w-8 h-8 bg-slate-700/50 rounded-full"></div>
+              <div className="flex-1">
+                <div className="h-4 bg-slate-700/50 rounded w-24 mb-2"></div>
+                <div className="space-y-1">
+                  <div className="h-4 bg-slate-700/50 rounded w-full"></div>
+                  <div className="h-4 bg-slate-700/50 rounded w-5/6"></div>
+                </div>
+                <div className="flex items-center gap-4 mt-2">
+                  <div className="h-4 bg-slate-700/50 rounded w-8"></div>
+                  <div className="h-4 bg-slate-700/50 rounded w-12"></div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {error && <p className="text-red-500 mt-2">{error}</p>}
 
       {!loading && sortedComments.length === 0 && (

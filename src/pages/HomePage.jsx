@@ -156,8 +156,7 @@ const postsWithNames = await Promise.all(
 
   return (
     <div>
-      <MainFeed posts={posts} />
-      {loading && <p className="text-gray-400 text-center">Loading...</p>}
+      <MainFeed posts={posts} loading={loading} />
       {!hasMore && <p className="text-gray-500 text-center">No more posts</p>}
     </div>
   );

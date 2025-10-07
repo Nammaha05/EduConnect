@@ -20,6 +20,8 @@ import {
 import { db, auth } from "../firebase"; // 👈 make sure this exports your Firestore instance
 import { useAuth } from "../context/AuthContext";
 import PostCard from "../components/PostCard.jsx";
+import SkeletonCommunityHeader from "../components/SkeletonCommunityHeader.jsx";
+import SkeletonPostCard from "../components/SkeletonPostCard.jsx";
 
 // --- CONFIG ---
 const POSTS_PER_PAGE = 10;
@@ -283,77 +285,67 @@ const handleJoinLeave = async () => {
 
 
   return (
-    
+
       <div className="w-full lg:w-[42rem] p-4 text-white">
-        {/* <h1 className="text-3xl font-bold mb-4">
-          Community Feed for {communityId}
-        </h1> */}
-        <div className="bg-slate-900 rounded-lg p-6 mb-6 border border-white/10">
-          <div className="h-24 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg mb-4"></div>
-          <h1 className="text-2xl font-bold mb-2">
-              {community ? community.communityName : "Loading..."}
-          </h1>
-          <p className="text-gray-400 mb-4">
-              {community ? community.description : "Fetching description..."}
-          </p>
-          <div className="flex gap-2">
-              {/* <button
-                  onClick={() => setIsMember(!isMember)}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-white font-medium"
-              >
-                  {isMember ? "Leave" : "Join"}
-              </button> */}
-              {/* <button
-                  onClick={isMember ? handleLeave : handleJoin}
-                  className={`px-4 py-2 rounded-lg text-white font-medium ${
-                      isMember ? "bg-gray-600 hover:bg-gray-500" : "bg-indigo-600 hover:bg-indigo-500"
-                  }`}
-              >
-                  {isMember ? "Joined" : "Join"}
-              </button> */}
-              <button
-              onClick={handleJoinLeave}
-              disabled={isProcessing || community?.ownerId === currentUser?.uid}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors duration-300 ${
-                  isJoined
-                  ? "bg-gray-700 text-gray-300 flex items-center justify-center gap-2"
-                  : "bg-indigo-600 hover:bg-indigo-500 text-white"
-              } ${isProcessing || community?.ownerId === currentUser?.uid ? "opacity-50 cursor-not-allowed" : ""}`}
-              >
-                  {isJoined ? "Joined" : "Join"}
-              </button>
+        {community ? (
+          <div className="bg-slate-900 rounded-lg p-6 mb-6 border border-white/10">
+            <div className="h-24 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg mb-4"></div>
+            <h1 className="text-2xl font-bold mb-2">
+                {community.communityName}
+            </h1>
+            <p className="text-gray-400 mb-4">
+                {community.description}
+            </p>
+            <div className="flex gap-2">
+                <button
+                onClick={handleJoinLeave}
+                disabled={isProcessing || community?.ownerId === currentUser?.uid}
+                className={`px-4 py-2 rounded-lg font-medium transition-colors duration-300 ${
+                    isJoined
+                    ? "bg-gray-700 text-gray-300 flex items-center justify-center gap-2"
+                    : "bg-indigo-600 hover:bg-indigo-500 text-white"
+                } ${isProcessing || community?.ownerId === currentUser?.uid ? "opacity-50 cursor-not-allowed" : ""}`}
+                >
+                    {isJoined ? "Joined" : "Join"}
+                </button>
 
-
-              <button onClick={() => navigate(`/app/create-post/${communityId}`)} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-medium">
-                  Create Post
-              </button>
-          </div>
-      </div>
-
-
-
-        {posts.map((post, index) =>
-          posts.length === index + 1 ? (
-            <div ref={lastPostElementRef} key={post.id}>
-              <PostCard post={post} />
+                <button onClick={() => navigate(`/app/create-post/${communityId}`)} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-medium">
+                    Create Post
+                </button>
             </div>
-          ) : (
-            <PostCard key={post.id} post={post} />
+        </div>
+        ) : (
+          <SkeletonCommunityHeader />
+        )}
+
+        {isLoading && posts.length === 0 ? (
+          Array.from({ length: 4 }).map((_, index) => (
+            <SkeletonPostCard key={index} />
+          ))
+        ) : (
+          posts.map((post, index) =>
+            posts.length === index + 1 ? (
+              <div ref={lastPostElementRef} key={post.id}>
+                <PostCard post={post} />
+              </div>
+            ) : (
+              <PostCard key={post.id} post={post} />
+            )
           )
         )}
 
-        {isLoading && (
+        {isLoading && posts.length > 0 && (
           <p className="text-center text-gray-400 py-4">Loading more posts...</p>
         )}
         {!hasMore && posts.length > 0 && (
           <p className="text-center text-gray-500 py-4">You've reached the end!</p>
         )}
-        {!isLoading && posts.length === 0 && (
+        {!isLoading && posts.length === 0 && community && (
           <p className="text-center text-gray-500 py-4">
             No posts in this community yet. Be the first!
           </p>
         )}
       </div>
-    
+
   );
 }
