@@ -41,7 +41,7 @@ const MessageList = ({ messages, currentUserId, onEditMessage, onDeleteMessage }
     if (messages.length > 0) {
       fetchUserProfiles();
     }
-  }, [messages]);
+  }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const formatTime = (timestamp) => {
     if (!timestamp) return '';

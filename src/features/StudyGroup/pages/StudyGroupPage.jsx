@@ -1,24 +1,32 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../../firebase.jsx';
 import { useAuth } from '../../../context/AuthContext.jsx';
 import MessageList from '../components/MessageList.jsx';
 import MessageInput from '../components/MessageInput.jsx';
 import OnlineUsersList from '../components/OnlineUsersList.jsx';
+import VoiceChannel from '../components/VoiceChannel.jsx';
 import { updateLastActive } from '../utils/activityUtils.js';
+import useSoundManager from '../../../hooks/useSoundManager.js';
 import SkeletonStudyGroupPage from '../../../components/SkeletonStudyGroupPage.jsx';
 
 const StudyGroupPage = () => {
   const { communityId } = useParams();
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const { playSound } = useSoundManager();
   const [messages, setMessages] = useState([]);
   const [community, setCommunity] = useState(null);
   const [isJoined, setIsJoined] = useState(false);
   const [loading, setLoading] = useState(true);
   const [membersCollapsed, setMembersCollapsed] = useState(false);
   const messagesEndRef = useRef(null);
+
+  // Memoize VoiceChannel to prevent unnecessary re-renders
+  const memoizedVoiceChannel = useMemo(() => (
+    <VoiceChannel communityId={communityId} communityName={community?.communityName} />
+  ), [communityId, community?.communityName]);
 
   // Check membership and fetch community data
   useEffect(() => {
@@ -82,12 +90,25 @@ const StudyGroupPage = () => {
         id: doc.id,
         ...doc.data()
       }));
-      setMessages(newMessages);
+
+      setMessages(prevMessages => {
+        // Check for new incoming messages (not from current user)
+        const genuinelyNewMessages = newMessages.filter(msg =>
+          !prevMessages.find(existing => existing.id === msg.id) &&
+          msg.authorId !== currentUser.uid
+        );
+
+        if (genuinelyNewMessages.length > 0) {
+          playSound('message_received');
+        }
+
+        return newMessages;
+      });
       scrollToBottom();
     });
 
     return () => unsubscribe();
-  }, [communityId, isJoined]);
+  }, [communityId, isJoined, currentUser.uid]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -109,6 +130,9 @@ const StudyGroupPage = () => {
         text: text.trim(),
         createdAt: serverTimestamp()
       });
+
+      // Play message sent sound
+      playSound('message_sent');
 
       // Update last active when sending message
       await updateLastActive(communityId, currentUser.uid);
@@ -166,7 +190,7 @@ const StudyGroupPage = () => {
     <div className="w-full h-[calc(100vh-8rem)] bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 shadow-2xl">
       <div className="flex h-full">
         {/* Left Sidebar - Study Group Info + Voice Chat */}
-        <div className="w-64 bg-slate-800 flex flex-col border-r border-slate-700">
+        <div className="w-64 min-w-64 max-w-80 bg-slate-800 flex flex-col border-r border-slate-700">
           {/* Study Group Header */}
           <div className="p-6 border-b border-slate-700 bg-gradient-to-r from-indigo-600/20 to-purple-600/20">
             <h2 className="text-xl font-bold text-white mb-1">{community.communityName}</h2>
@@ -175,16 +199,7 @@ const StudyGroupPage = () => {
           </div>
 
           {/* Voice Chat Section */}
-          <div className="p-6">
-            <h3 className="text-lg font-semibold text-slate-300 mb-2">Voice Channels</h3>
-            <p className="text-sm text-slate-400">Coming Soon</p>
-            <div className="mt-3 p-3 bg-slate-700/50 rounded-lg border border-slate-600/50">
-              <div className="flex items-center gap-2 text-slate-400">
-                <div className="w-2 h-2 bg-slate-500 rounded-full"></div>
-                <span className="text-sm">Voice chat feature</span>
-              </div>
-            </div>
-          </div>
+          {memoizedVoiceChannel}
         </div>
 
         {/* Main Chat Area */}

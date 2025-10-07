@@ -1,4 +1,4 @@
-import React , { useState }from 'react';
+import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import GradientBg from "./GradientBg.jsx";
 import LightGradientBg from './LightGradientBg.jsx';
@@ -8,6 +8,7 @@ import LeftSidebar from "./LeftSidebar.jsx";
 import LLeftSideBar from './LLeftSideBar.jsx';
 import RightSidebar from "./RightSidebar.jsx";
 import LRightSidebar from './LRightSidebar.jsx';
+import FloatingVoiceWidget from './FloatingVoiceWidget.jsx';
 
 // This is the main component that assembles the page layout.
 export default function AppLayout({ darkMode, setDarkMode }) {
@@ -35,6 +36,9 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                     {darkMode ? <RightSidebar />:<LRightSidebar/>}
                 </div>
             </main>
+
+            {/* Floating Voice Widget - Appears when connected to voice */}
+            <FloatingVoiceWidget />
         </div>
     );
 }

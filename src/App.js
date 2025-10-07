@@ -2,10 +2,11 @@ import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
+import { VoiceProvider } from './context/VoiceContext.jsx';
 
 // Import Layouts and Components
-import AppLayout from './components/AppLayout.jsx'; 
-import ProtectedRoute from './components/ProtectedRoute.jsx'; 
+import AppLayout from './components/AppLayout.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
 import GradientBg from "./components/GradientBg.jsx";
 import LightGradientBg from "./components/LightGradientBg.jsx";
 
@@ -15,7 +16,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import ProfileSetupPage from './pages/ProfileSetupPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
-import HomePage from './pages/HomePage.jsx'; 
+import HomePage from './pages/HomePage.jsx';
 import CommunityCreationPage from './pages/CommunityCreationPage.jsx';
 import DiscoverPage from './components/DiscoverPage.jsx';
 import CreatePostPage from './pages/CreatePostPage.jsx';
@@ -49,8 +50,9 @@ function App() {
   }
 >
     <AuthProvider>
-      <ToastProvider>
-        <BrowserRouter>
+      <VoiceProvider>
+        <ToastProvider>
+          <BrowserRouter>
       <div className="relative min-h-screen">
       {/* Gradient switch based on theme */}
           {darkMode ? <GradientBg /> : <LightGradientBg />}  
@@ -106,8 +108,9 @@ function App() {
         </Routes>
         </div>
         </div>
-        </BrowserRouter>
-      </ToastProvider>
+          </BrowserRouter>
+        </ToastProvider>
+      </VoiceProvider>
     </AuthProvider>
    </div>
 

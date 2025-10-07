@@ -25,10 +25,10 @@ const HomeRightSidebar = () => {
       {/* Footer block */}
       <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 text-xs text-gray-400 border border-white/10">
         <div className="flex flex-wrap gap-x-4 gap-y-2">
-          <a href="#" className="hover:underline">Help</a>
-          <a href="#" className="hover:underline">About</a>
-          <a href="#" className="hover:underline">Content Policy</a>
-          <a href="#" className="hover:underline">Privacy Policy</a>
+          <button className="hover:underline text-left">Help</button>
+          <button className="hover:underline text-left">About</button>
+          <button className="hover:underline text-left">Content Policy</button>
+          <button className="hover:underline text-left">Privacy Policy</button>
         </div>
         <p className="mt-4">EduConnect © 2024. All rights reserved.</p>
       </div>
