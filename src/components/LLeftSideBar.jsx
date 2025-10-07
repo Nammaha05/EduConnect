@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { db } from '../firebase.jsx';
 // Import onSnapshot for real-time updates
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import SkeletonCommunityItem from './SkeletonCommunityItem.jsx';
 
 const LLeftSideBar = () => {
   const navigate = useNavigate();
@@ -61,14 +62,18 @@ const LLeftSideBar = () => {
     <h2 className="font-bold text-black mb-4 text-lg">My Communities</h2>
     <nav className="flex-grow">
       {loading ? (
-        <p className="text-black/60">Loading...</p>
+        <ul>
+          {Array.from({ length: 4 }).map((_, index) => (
+            <SkeletonCommunityItem key={index} />
+          ))}
+        </ul>
       ) : (
         <ul>
           {joinedCommunities.length > 0 ? (
             joinedCommunities.map((community) => (
               <li key={community.id} className="mb-1">
-                <Link 
-                  to={`/app/community/${community.id}`} 
+                <Link
+                  to={`/app/community/${community.id}`}
                   className="flex items-center gap-3 p-2 rounded-md text-black hover:bg-purple-200 hover:text-black transition-colors"
                 >
                   <span className="w-2 h-2 bg-purple-400 rounded-full"></span>

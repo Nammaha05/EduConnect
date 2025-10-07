@@ -19,6 +19,7 @@ import {
 } from "../icons/index.jsx";
 import ImageViewer from "../components/ImageViewer";
 import CommentSection from "../components/CommentSection";
+import SkeletonPostPage from "../components/SkeletonPostPage";
 
 /**
  * PostPage
@@ -156,11 +157,7 @@ export default function PostPage() {
 
   // --- Loading State ---
   if (isLoading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen text-white">
-        Loading post...
-      </div>
-    );
+    return <SkeletonPostPage />;
   }
 
   if (!post) {

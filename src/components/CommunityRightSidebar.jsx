@@ -4,6 +4,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase.jsx';
 import { useAuth } from '../context/AuthContext';
 import { Edit } from 'lucide-react';
+import SkeletonCommunityRightSidebar from './SkeletonCommunityRightSidebar.jsx';
 
 const CommunityRightSidebar = () => {
   const { communityId } = useParams();
@@ -82,7 +83,7 @@ const CommunityRightSidebar = () => {
   const toggleTruncate = () => setIsTruncated(!isTruncated);
   const handleEditClick = () => navigate(`/app/community/${communityId}/edit`);
 
-  if (loading) return <p className="text-center mt-8">Loading community info...</p>;
+  if (loading) return <SkeletonCommunityRightSidebar />;
   if (error) return <p className="text-center mt-8 text-red-400">{error}</p>;
   if (!community) return null;
 
