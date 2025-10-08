@@ -159,24 +159,6 @@ export const VoiceProvider = ({ children }) => {
     }
   }, [currentUser?.uid, isMuted]);
 
-  // Connect to existing participants
-  const connectToExistingParticipants = useCallback(async (communityId) => {
-    if (!currentUser?.uid) return;
-
-    try {
-      const participantsSnapshot = await getDocs(collection(db, 'communities', communityId, 'voiceParticipants'));
-      const existingParticipants = participantsSnapshot.docs
-        .map(doc => doc.data())
-        .filter(p => p.userId !== currentUser.uid);
-
-      for (const participant of existingParticipants) {
-        await createOffer(participant.userId, communityId);
-      }
-    } catch (error) {
-      console.error('Error connecting to existing participants:', error);
-    }
-  }, [currentUser?.uid, createPeerConnection]);
-
   // Create WebRTC offer
   const createOffer = useCallback(async (targetUserId, communityId) => {
     if (!currentUser?.uid) return;
@@ -200,6 +182,24 @@ export const VoiceProvider = ({ children }) => {
       console.error('Error creating offer:', error);
     }
   }, [createPeerConnection, currentUser?.uid]);
+
+  // Connect to existing participants
+  const connectToExistingParticipants = useCallback(async (communityId) => {
+    if (!currentUser?.uid) return;
+
+    try {
+      const participantsSnapshot = await getDocs(collection(db, 'communities', communityId, 'voiceParticipants'));
+      const existingParticipants = participantsSnapshot.docs
+        .map(doc => doc.data())
+        .filter(p => p.userId !== currentUser.uid);
+
+      for (const participant of existingParticipants) {
+        await createOffer(participant.userId, communityId);
+      }
+    } catch (error) {
+      console.error('Error connecting to existing participants:', error);
+    }
+  }, [currentUser?.uid, createOffer]);
 
   // Join voice channel
   const joinVoiceChannel = useCallback(async (communityId, communityName) => {
@@ -420,7 +420,7 @@ export const VoiceProvider = ({ children }) => {
     );
 
     return () => unsubscribe();
-  }, [activeChannel, isConnected, currentUser?.uid, handleOffer]);
+  }, [activeChannel, isConnected, currentUser, handleOffer]);
 
   // Listen for WebRTC answers when connected
   useEffect(() => {
@@ -439,7 +439,7 @@ export const VoiceProvider = ({ children }) => {
     );
 
     return () => unsubscribe();
-  }, [activeChannel, isConnected, currentUser?.uid, handleAnswer]);
+  }, [activeChannel, isConnected, currentUser, handleAnswer]);
 
   // Listen for ICE candidates when connected
   useEffect(() => {
@@ -458,7 +458,25 @@ export const VoiceProvider = ({ children }) => {
     );
 
     return () => unsubscribe();
-  }, [activeChannel, isConnected, currentUser?.uid, handleIceCandidate]);
+  }, [activeChannel, isConnected, currentUser, handleIceCandidate]);
+
+  // Cleanup when leaving voice channel
+  useEffect(() => {
+    if (!isConnected) {
+      // Clear speaking detection
+      if (speakingTimeoutRef.current) {
+        clearTimeout(speakingTimeoutRef.current);
+        speakingTimeoutRef.current = null;
+      }
+
+      // Close AudioContext when not connected
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close().catch(console.warn);
+        audioContextRef.current = null;
+        analyserRef.current = null;
+      }
+    }
+  }, [isConnected]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -471,7 +489,7 @@ export const VoiceProvider = ({ children }) => {
         audioContextRef.current.close().catch(console.warn);
       }
     };
-  }, [leaveVoiceChannel]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = {
     // State
