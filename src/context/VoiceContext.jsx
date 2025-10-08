@@ -48,6 +48,8 @@ export const VoiceProvider = ({ children }) => {
 
   // Initialize WebRTC peer connection
   const createPeerConnection = useCallback(async (targetUserId) => {
+    if (!currentUser?.uid) return null;
+
     const pc = new RTCPeerConnection({
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
@@ -73,7 +75,7 @@ export const VoiceProvider = ({ children }) => {
 
     // Handle ICE candidates
     pc.onicecandidate = async (event) => {
-      if (event.candidate && activeChannel) {
+      if (event.candidate && activeChannel && currentUser?.uid) {
         try {
           await addDoc(collection(db, 'communities', activeChannel.communityId, 'voiceCandidates'), {
             candidate: event.candidate.toJSON(),
@@ -88,11 +90,11 @@ export const VoiceProvider = ({ children }) => {
     };
 
     return pc;
-  }, [activeChannel, currentUser.uid]);
+  }, [activeChannel, currentUser?.uid]);
 
   // Initialize speaking detection
   const initializeSpeakingDetection = useCallback(async () => {
-    if (!localStreamRef.current) return;
+    if (!localStreamRef.current || !currentUser?.uid) return;
 
     try {
       // Create AudioContext if it doesn't exist
@@ -116,7 +118,7 @@ export const VoiceProvider = ({ children }) => {
       const dataArray = new Uint8Array(bufferLength);
 
       const checkSpeaking = () => {
-        if (!analyserRef.current || isMuted) return;
+        if (!analyserRef.current || isMuted || !currentUser?.uid) return;
 
         analyserRef.current.getByteFrequencyData(dataArray);
 
@@ -155,10 +157,12 @@ export const VoiceProvider = ({ children }) => {
     } catch (error) {
       console.error('Error initializing speaking detection:', error);
     }
-  }, [currentUser.uid, isMuted]);
+  }, [currentUser?.uid, isMuted]);
 
   // Connect to existing participants
   const connectToExistingParticipants = useCallback(async (communityId) => {
+    if (!currentUser?.uid) return;
+
     try {
       const participantsSnapshot = await getDocs(collection(db, 'communities', communityId, 'voiceParticipants'));
       const existingParticipants = participantsSnapshot.docs
@@ -171,12 +175,16 @@ export const VoiceProvider = ({ children }) => {
     } catch (error) {
       console.error('Error connecting to existing participants:', error);
     }
-  }, [currentUser.uid, createPeerConnection]);
+  }, [currentUser?.uid, createPeerConnection]);
 
   // Create WebRTC offer
   const createOffer = useCallback(async (targetUserId, communityId) => {
+    if (!currentUser?.uid) return;
+
     try {
       const pc = await createPeerConnection(targetUserId);
+      if (!pc) return; // If createPeerConnection returned null
+
       peerConnectionsRef.current.set(targetUserId, pc);
 
       const offer = await pc.createOffer();
@@ -191,7 +199,7 @@ export const VoiceProvider = ({ children }) => {
     } catch (error) {
       console.error('Error creating offer:', error);
     }
-  }, [createPeerConnection, currentUser.uid]);
+  }, [createPeerConnection, currentUser?.uid]);
 
   // Join voice channel
   const joinVoiceChannel = useCallback(async (communityId, communityName) => {
@@ -272,7 +280,7 @@ export const VoiceProvider = ({ children }) => {
     }
 
     // Remove from participants
-    if (activeChannel) {
+    if (activeChannel && currentUser?.uid) {
       try {
         const participantsSnapshot = await getDocs(
           query(collection(db, 'communities', activeChannel.communityId, 'voiceParticipants'),
@@ -292,7 +300,7 @@ export const VoiceProvider = ({ children }) => {
     setIsConnected(false);
     setIsMuted(false);
     setSpeakingUsers(new Set());
-  }, [activeChannel, currentUser.uid]);
+  }, [activeChannel, currentUser?.uid]);
 
   // Toggle mute
   const toggleMute = useCallback(() => {
@@ -307,8 +315,12 @@ export const VoiceProvider = ({ children }) => {
 
   // Handle incoming offer
   const handleOffer = useCallback(async (offerData, offerId, communityId) => {
+    if (!currentUser?.uid) return;
+
     try {
       const pc = await createPeerConnection(offerData.fromUserId);
+      if (!pc) return;
+
       peerConnectionsRef.current.set(offerData.fromUserId, pc);
 
       await pc.setRemoteDescription(new RTCSessionDescription(offerData.offer));
@@ -324,7 +336,7 @@ export const VoiceProvider = ({ children }) => {
     } catch (error) {
       console.error('Error handling offer:', error);
     }
-  }, [createPeerConnection, currentUser.uid]);
+  }, [createPeerConnection, currentUser?.uid]);
 
   // Handle incoming answer
   const handleAnswer = useCallback(async (answerData) => {
@@ -389,7 +401,7 @@ export const VoiceProvider = ({ children }) => {
       console.log('VoiceContext: Unsubscribing from participants listener');
       unsubscribe();
     };
-  }, [activeChannel, isConnected, getUserData, currentUser.uid]);
+  }, [activeChannel, isConnected, getUserData, currentUser?.uid]);
 
   // Listen for WebRTC offers when connected
   useEffect(() => {
@@ -408,7 +420,7 @@ export const VoiceProvider = ({ children }) => {
     );
 
     return () => unsubscribe();
-  }, [activeChannel, isConnected, currentUser, handleOffer]);
+  }, [activeChannel, isConnected, currentUser?.uid, handleOffer]);
 
   // Listen for WebRTC answers when connected
   useEffect(() => {
@@ -427,7 +439,7 @@ export const VoiceProvider = ({ children }) => {
     );
 
     return () => unsubscribe();
-  }, [activeChannel, isConnected, currentUser, handleAnswer]);
+  }, [activeChannel, isConnected, currentUser?.uid, handleAnswer]);
 
   // Listen for ICE candidates when connected
   useEffect(() => {
@@ -446,7 +458,7 @@ export const VoiceProvider = ({ children }) => {
     );
 
     return () => unsubscribe();
-  }, [activeChannel, isConnected, currentUser, handleIceCandidate]);
+  }, [activeChannel, isConnected, currentUser?.uid, handleIceCandidate]);
 
   // Cleanup on unmount
   useEffect(() => {
