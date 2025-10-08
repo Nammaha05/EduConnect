@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from "react";
+//CommentSection:
+import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
 import { db } from "../firebase";
+import {
+  Flag
+} from "lucide-react";
 import {
   collection,
   query,
@@ -19,7 +23,7 @@ import {
 import CommentCard from "./CommentCard";
 import CommentForm from "./CommentForm";
 
-export default function CommentSection({ postId }) {
+export default function CommentSection({ postId,communityId,  onReportRequest }) {
   const { currentUser } = useAuth();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -96,7 +100,6 @@ export default function CommentSection({ postId }) {
   // -----------------------------
   const attachProfilePictures = async (commentTree) => {
     const authorIds = new Set();
-
     const collectIds = (comments) => {
       comments.forEach((c) => {
         authorIds.add(c.authorId);
@@ -169,6 +172,7 @@ export default function CommentSection({ postId }) {
       const commentData = {
         postId,
         parentId,
+        communityId, 
         authorId: currentUser.uid,
         authorName: currentUser.displayName || "Anonymous",
         content: content.trim(),
@@ -180,6 +184,8 @@ export default function CommentSection({ postId }) {
         downvoters: [],
         isEdited: false,
         isDeleted: false,
+         isReported: false,
+         reportCount: 0,
         replyCount: 0,
         depth: parentId ? 1 : 0,
       };
@@ -245,8 +251,8 @@ export default function CommentSection({ postId }) {
       const currentVote = comment.upvoters?.includes(currentUser.uid)
         ? 1
         : comment.downvoters?.includes(currentUser.uid)
-        ? -1
-        : 0;
+          ? -1
+          : 0;
 
       let updates = {};
 
@@ -300,6 +306,7 @@ export default function CommentSection({ postId }) {
           onDelete={(commentId) => handleDelete(commentId)}
           onEdit={(commentId, newContent) => handleEdit(commentId, newContent)}
           onVote={(commentId, voteType) => handleVote(commentId, voteType)}
+          onReportRequest={onReportRequest}
           depth={depth}
           isCollapsed={collapsedComments.has(comment.id)}
           onToggleCollapse={() => handleToggleCollapse(comment.id)}

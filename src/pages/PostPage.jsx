@@ -1,14 +1,17 @@
-// src/pages/PostPage.jsx
-
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   doc,
   getDoc,
   updateDoc,
-  arrayUnion,
-  arrayRemove,
+  deleteField,
   increment,
+  serverTimestamp,
+  onSnapshot,
+  collection,
+  query,
+  where,
+  getDocs,
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
@@ -17,130 +20,231 @@ import {
   ArrowBigDownIcon,
   MessageSquareIcon,
 } from "../icons/index.jsx";
+import { Flag, ArrowLeft, FilePenLine, Trash2 } from "lucide-react";
 import ImageViewer from "../components/ImageViewer";
 import CommentSection from "../components/CommentSection";
 import SkeletonPostPage from "../components/SkeletonPostPage";
+import ReportModal from "../components/ReportModal";
+import ReportModal1 from "../components/ReportModal1";
 
-/**
- * PostPage
- * - Displays a single post in full view.
- * - Includes working voting system (like/dislike).
- * - Shows community info in the right sidebar.
- */
 export default function PostPage() {
-  const { postId } = useParams(); // Get postId from route
+  const { postId } = useParams();
   const { currentUser } = useAuth();
+  const navigate = useNavigate();
 
-  // --- State ---
   const [post, setPost] = useState(null);
+  const [community, setCommunity] = useState(null);
+  const [isModerator, setIsModerator] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [userVote, setUserVote] = useState(null); // "up", "down", or null
-  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false); // Image viewer state
+  const [userVote, setUserVote] = useState(0);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isReportModalOpen1, setIsReportModalOpen1] = useState(false);
+  const [reportingTarget, setReportingTarget] = useState(null);
 
-  // --- Fetch Post Data ---
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-
-        // Fetch Post
-        const postRef = doc(db, "posts", postId);
-        const postSnap = await getDoc(postRef);
-        if (postSnap.exists()) {
-          const postData = { id: postSnap.id, ...postSnap.data() };
-          
-          // Fetch community name if not already present
-          if (!postData.communityName && postData.communityId) {
-            const communityRef = doc(db, "communities", postData.communityId);
-            const communitySnap = await getDoc(communityRef);
-            if (communitySnap.exists()) {
-              postData.communityName = communitySnap.data().communityName;
+    if (!postId) {
+      setIsLoading(false);
+      return;
+    }
+    const postRef = doc(db, "posts", postId);
+    const unsubscribe = onSnapshot(
+      postRef,
+      async (postSnap) => {
+        if (!postSnap.exists() || postSnap.data().isDeleted) {
+          setPost(null);
+          setIsLoading(false);
+          return;
+        }
+        const postData = { id: postSnap.id, ...postSnap.data() };
+        setPost(postData);
+        if (postData.communityId) {
+          const communityRef = doc(db, "communities", postData.communityId);
+          const communitySnap = await getDoc(communityRef);
+          if (communitySnap.exists()) {
+            const communityData = { id: communitySnap.id, ...communitySnap.data() };
+            setCommunity(communityData);
+            if (currentUser) {
+              const isUserOwner = communityData.ownerId === currentUser.uid;
+              const isUserModerator = communityData.moderatorIds?.includes(currentUser.uid);
+              setIsModerator(isUserOwner || isUserModerator);
             }
           }
-          
-          setPost(postData);
-
-          // If user has voted, check vote status
-          if (currentUser) {
-            const upvoters = postData.upvoters || [];
-            const downvoters = postData.downvoters || [];
-            if (upvoters.includes(currentUser.uid)) setUserVote("up");
-            else if (downvoters.includes(currentUser.uid)) setUserVote("down");
-          }
         }
-      } catch (err) {
-        console.error("Error fetching post:", err);
-      } finally {
+        if (currentUser) {
+          const voteStatus = postData.voters?.[currentUser.uid] || 0;
+          setUserVote(voteStatus);
+        } else {
+          setUserVote(0);
+        }
+        setIsLoading(false);
+      },
+      (error) => {
+        console.error("Error listening to post:", error);
         setIsLoading(false);
       }
-    };
-
-    fetchData();
+    );
+    return () => unsubscribe();
   }, [postId, currentUser]);
 
+  const handleDelete = async () => {
+    if (!currentUser || !post || currentUser.uid !== post.authorId) return;
+    if (window.confirm("Are you sure you want to delete this post? This cannot be undone.")) {
+      try {
+        const postRef = doc(db, "posts", post.id);
+        await updateDoc(postRef, { isDeleted: true });
+        const communityRef = doc(db, "communities", post.communityId);
+        await updateDoc(communityRef, { numPosts: increment(-1) });
+        navigate(`/app/community/${post.communityId}`);
+      } catch (err) {
+        console.error("Error deleting post:", err);
+        alert("Failed to delete post.");
+      }
+    }
+  };
 
-  // --- Voting Logic ---
-  const handleVote = async (voteType) => {
+  const handleVote = async (voteValue) => {
     if (!currentUser || !post) return;
     const postRef = doc(db, "posts", post.id);
-
     try {
-      let newVote = null;
-      let voteChange = 0;
-
-      if (userVote === voteType) {
-        // Remove vote
-        newVote = null;
-        voteChange = voteType === "up" ? -1 : 1;
-
+      let change = 0;
+      const currentVote = userVote;
+      if (currentVote === voteValue) {
+        change = -voteValue;
+        setUserVote(0);
         await updateDoc(postRef, {
-          upvotes: increment(voteChange),
-          upvoters:
-            voteType === "up"
-              ? arrayRemove(currentUser.uid)
-              : arrayUnion(currentUser.uid),
-          downvoters:
-            voteType === "down"
-              ? arrayRemove(currentUser.uid)
-              : arrayUnion(currentUser.uid),
+          votes: increment(change),
+          [`voters.${currentUser.uid}`]: deleteField(),
         });
-      } else {
-        // Cast new vote
-        newVote = voteType;
-        if (voteType === "up") {
-          voteChange = userVote === "down" ? 2 : 1; // Switching from down to up
-          await updateDoc(postRef, {
-            upvotes: increment(voteChange),
-            upvoters: arrayUnion(currentUser.uid),
-            downvoters: arrayRemove(currentUser.uid),
-          });
-        } else if (voteType === "down") {
-          voteChange = userVote === "up" ? -2 : -1; // Switching from up to down
-          await updateDoc(postRef, {
-            upvotes: increment(voteChange),
-            downvoters: arrayUnion(currentUser.uid),
-            upvoters: arrayRemove(currentUser.uid),
-          });
-        }
+        return;
       }
-
-      // Update local state
-      setPost((prev) => ({
-        ...prev,
-        upvotes: (prev.upvotes || 0) + voteChange,
-      }));
-      setUserVote(newVote);
+      change = currentVote !== 0 ? 2 * voteValue : voteValue;
+      setUserVote(voteValue);
+      await updateDoc(postRef, {
+        votes: increment(change),
+        [`voters.${currentUser.uid}`]: voteValue,
+      });
     } catch (err) {
       console.error("Error voting:", err);
     }
   };
 
-  // --- Format Firestore Timestamp ---
+  const openReportModal1 = (target) => {
+    if (!currentUser) {
+      alert("You must be logged in to report.");
+      return;
+    }
+    setReportingTarget(target);
+    setIsReportModalOpen1(true);
+  };
+
+  const handleGoBackToCommunity = () => {
+    if (post?.communityId) navigate(`/app/community/${post.communityId}`);
+    else navigate(-1);
+  };
+
+  const handleReportSubmit = async (finalReason) => {
+    if (!currentUser || !post || !finalReason) return;
+    if (currentUser.uid === post.authorId) {
+      alert("You cannot report your own post.");
+      setIsReportModalOpen(false);
+      return;
+    }
+    const postRef = doc(db, "posts", post.id);
+    const userId = currentUser.uid;
+    if (post.reports?.[userId]) {
+      setIsReportModalOpen(false);
+      return;
+    }
+    const reportData = { reason: finalReason, reportedAt: serverTimestamp() };
+    try {
+      await updateDoc(postRef, {
+        isReported: true,
+        reportCount: increment(1),
+        [`reports.${userId}`]: reportData,
+        reportedTitle: post.title,
+        reportedContent: post.content || "",
+        reportedImageUrl: post.imageUrl || null,
+        lastReportedAt: serverTimestamp(),
+      });
+      setIsReportModalOpen(false);
+    } catch (err) {
+      console.error("Error reporting post:", err);
+    }
+  };
+
+  const handleReportSubmit1 = async (reason) => {
+    if (!currentUser || !post || !reportingTarget || !reason) return;
+    try {
+      const userDocSnap = await getDoc(doc(db, "users", currentUser.uid));
+      if (!userDocSnap.exists() || !userDocSnap.data().joinedCommunitiesIDs?.includes(post.communityId)) {
+        alert("You must join this community to report content or members.");
+        return;
+      }
+      if (currentUser.uid === reportingTarget.authorId) {
+        alert("You cannot report yourself.");
+        return;
+      }
+      const reportData = { reason, reportedAt: serverTimestamp() };
+      if (reportingTarget.type === "comment") {
+        const commentRef = doc(db, "comments", reportingTarget.id);
+        const commentSnap = await getDoc(commentRef);
+        if (commentSnap.exists() && commentSnap.data().reports?.[currentUser.uid]) {
+          alert("You have already reported this comment.");
+          return;
+        }
+        const commentContent = commentSnap.data()?.content || "[content not found]";
+        await updateDoc(commentRef, {
+          isReported: true,
+          reportCount: increment(1),
+          [`reports.${currentUser.uid}`]: reportData,
+          reportedComment: commentContent,
+        });
+        alert("Comment reported successfully.");
+      }
+      if (reportingTarget.type === "user") {
+        const membersRef = collection(db, "communityMembers");
+        const q = query(
+          membersRef,
+          where("userId", "==", reportingTarget.authorId),
+          where("communityId", "==", post.communityId)
+        );
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+          const memberDocRef = querySnapshot.docs[0].ref;
+          const memberSnap = await getDoc(memberDocRef);
+          if (memberSnap.exists() && memberSnap.data().reports?.[currentUser.uid]) {
+            alert("You have already reported this user in this community.");
+            return;
+          }
+          await updateDoc(memberDocRef, {
+            isReported: true,
+            reportCount: increment(1),
+            [`reports.${currentUser.uid}`]: reportData,
+            reason,
+          });
+          const commentRef = doc(db, "comments", reportingTarget.commentId);
+          await updateDoc(commentRef, {
+            [`authorReports.${currentUser.uid}`]: true,
+          });
+          alert("User reported successfully.");
+        } else {
+          console.warn("Could not find the author in the community's member list to report.");
+        }
+      }
+    } catch (err) {
+      console.error("Error submitting report:", err);
+      alert("Failed to submit report. Please try again.");
+    } finally {
+      setIsReportModalOpen1(false);
+      setReportingTarget(null);
+    }
+  };
+
   const formatTime = (timestamp) => {
     if (!timestamp) return "Just now";
     try {
-      const date = timestamp.toDate();
-      return date.toLocaleDateString("en-US", {
+      return timestamp.toDate().toLocaleDateString("en-US", {
         year: "numeric",
         month: "long",
         day: "numeric",
@@ -150,12 +254,8 @@ export default function PostPage() {
     }
   };
 
-  // --- Handle image click to open full screen ---
-  const handleImageClick = () => {
-    setIsImageViewerOpen(true);
-  };
+  const handleImageClick = () => setIsImageViewerOpen(true);
 
-  // --- Loading State ---
   if (isLoading) {
     return <SkeletonPostPage />;
   }
@@ -168,89 +268,128 @@ export default function PostPage() {
     );
   }
 
+  const hasReported = post.reports?.[currentUser?.uid] || false;
+  const isAuthor = currentUser?.uid === post?.authorId;
+  const canDelete = isAuthor || isModerator;
+
   return (
     <div className="w-full">
-      {/* --- Main Post Content --- */}
+      <div className="max-w-2xl mx-auto mb-4">
+        <button
+          onClick={handleGoBackToCommunity}
+          className="flex items-center gap-2 text-purple-400 hover:text-purple-300"
+        >
+          <ArrowLeft size={20} /> Back to r/
+          {post.communityName || post.communityId}
+        </button>
+      </div>
+
       <div className="max-w-2xl mx-auto">
         <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg border border-white/10 p-6 mb-6">
-          {/* Post Header */}
           <p className="text-xs text-gray-400 mb-2">
-            Posted in{" "}
-            <a href={`/app/community/${post.communityId}`} className="font-semibold text-purple-400">
-              r/{post.communityName || post.communityId}
-            </a>{" "}
-            by u/{post.authorName || post.authorId?.slice(0, 8)} •{" "}
-            {formatTime(post.createdAt)}
+            Posted by u/{post.authorName || "..."} • {formatTime(post.createdAt)}
           </p>
-
-          {/* Title */}
-          <h1 className="text-2xl font-bold text-gray-100 mb-4">{post.title}</h1>
-
-          {/* Image */}
+          <h1 className="text-2xl font-bold text-gray-100 mb-4">
+            {post.title}
+          </h1>
           {post.imageUrl && (
-            <div className="my-4 rounded-lg overflow-hidden max-h-[30rem] cursor-pointer" onClick={handleImageClick}>
+            <div
+              className="my-4 rounded-lg overflow-hidden max-h-[30rem] cursor-pointer"
+              onClick={handleImageClick}
+            >
               <img
                 src={post.imageUrl}
                 alt={post.title}
-                className="w-full h-full object-cover hover:opacity-90 transition-opacity"
+                className="w-full h-full object-cover"
               />
             </div>
           )}
-
-          {/* Content */}
           {post.content && (
-            <p className="text-gray-300 text-base leading-relaxed mb-4">
-              {post.content}
-            </p>
+            <p className="text-gray-300 whitespace-pre-wrap">{post.content}</p>
           )}
-
-          {/* Voting + Comments */}
           <div className="flex items-center gap-4 text-gray-400 mt-4">
-            {/* Voting */}
             <div className="flex items-center gap-1 bg-gray-700/50 px-3 py-1 rounded-full">
               <button
-                onClick={() => handleVote("up")}
-                className={`p-1 rounded-full hover:bg-gray-600 transition-colors ${
-                  userVote === "up"
-                    ? "text-green-500"
-                    : "text-gray-400 hover:text-green-500"
+                onClick={() => handleVote(1)}
+                className={`p-1 rounded-full ${
+                  userVote === 1 ? "text-green-500" : "hover:text-green-500"
                 }`}
               >
                 <ArrowBigUpIcon />
               </button>
               <span className="font-bold text-xs text-gray-200">
-                {post.upvotes || 0}
+                {post.votes || 0}
               </span>
               <button
-                onClick={() => handleVote("down")}
-                className={`p-1 rounded-full hover:bg-gray-600 transition-colors ${
-                  userVote === "down"
-                    ? "text-red-500"
-                    : "text-gray-400 hover:text-red-500"
+                onClick={() => handleVote(-1)}
+                className={`p-1 rounded-full ${
+                  userVote === -1 ? "text-red-500" : "hover:text-red-500"
                 }`}
               >
                 <ArrowBigDownIcon />
               </button>
             </div>
-
-            {/* Comments Button */}
             <div className="flex items-center gap-2 text-sm">
               <MessageSquareIcon />
               <span>{post.commentsCount || 0} Comments</span>
             </div>
+            {isAuthor && (
+              <>
+                <button
+                  onClick={() => navigate(`/app/edit-post/${post.id}`)}
+                  className="flex items-center gap-2 text-sm text-gray-400 hover:text-white"
+                >
+                  <FilePenLine size={18} />
+                  <span className="font-medium">Edit</span>
+                </button>
+                <button
+                  onClick={handleDelete}
+                  className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300"
+                >
+                  <Trash2 size={18} />
+                  <span className="font-medium">Delete</span>
+                </button>
+              </>
+            )}
+            {!isAuthor && (
+              <button
+                onClick={() => setIsReportModalOpen(true)}
+                className={`flex items-center gap-2 text-sm ${
+                  hasReported ? "text-red-500" : "hover:text-red-500"
+                }`}
+                disabled={hasReported || !currentUser}
+              >
+                <Flag size={18} />
+                <span className="font-medium">
+                  {hasReported ? "Reported" : "Report Post"}
+                </span>
+              </button>
+            )}
           </div>
         </div>
-
-        {/* Comment Section */}
-        <CommentSection postId={post.id} />
+        <CommentSection
+          postId={post.id}
+          communityId={post.communityId}
+          onReportRequest={openReportModal1}
+        />
       </div>
-
-      {/* Image Viewer Modal */}
       <ImageViewer
         imageUrl={post.imageUrl}
-        alt={post.title}
         isOpen={isImageViewerOpen}
         onClose={() => setIsImageViewerOpen(false)}
+      />
+      <ReportModal1
+        isOpen={isReportModalOpen1}
+        onClose={() => setIsReportModalOpen1(false)}
+        onSubmit={handleReportSubmit1}
+        targetType={reportingTarget?.type}
+      />
+      <ReportModal
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        post={post}
+        currentUser={currentUser}
+        onReportSubmit={handleReportSubmit}
       />
     </div>
   );

@@ -18,7 +18,6 @@ const PostRightSidebar = () => {
       if (!postId) return;
       
       try {
-        // First get the post to find the communityId
         const postRef = doc(db, "posts", postId);
         const postSnap = await getDoc(postRef);
         
@@ -26,7 +25,6 @@ const PostRightSidebar = () => {
           const postData = postSnap.data();
           
           if (postData.communityId) {
-            // Fetch community data
             const communityRef = doc(db, "communities", postData.communityId);
             const communitySnap = await getDoc(communityRef);
             
@@ -136,7 +134,8 @@ const PostRightSidebar = () => {
           👥 Members: {community.numMembers || 0}
         </p>
         <p className="text-sm text-gray-400 mb-4">
-          📝 Posts: {community.postCount || 0}
+          {/* THIS IS THE CORRECTED LINE */}
+          📝 Posts: {community.numPosts || 0}
         </p>
 
         <button
