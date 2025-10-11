@@ -2,21 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Check, X, AlertTriangle } from 'lucide-react';
 
 const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Confirm', cancelText = 'Cancel' }) => {
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    // Trigger animation
-    setTimeout(() => setIsVisible(true), 10);
-  }, []);
-
   const handleConfirm = () => {
-    setIsVisible(false);
-    setTimeout(() => onConfirm?.(), 300);
+    onConfirm?.();
   };
 
   const handleCancel = () => {
-    setIsVisible(false);
-    setTimeout(() => onCancel?.(), 300);
+    onCancel?.();
   };
 
   const getIcon = () => {
@@ -47,11 +38,7 @@ const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Con
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div
-        className={`max-w-md w-full ${getBgColor()} border rounded-lg shadow-xl transform transition-all duration-300 ${
-          isVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
-        }`}
-      >
+      <div className={`max-w-md w-full ${getBgColor()} border rounded-lg shadow-xl`}>
         <div className="p-6">
           <div className="flex items-start space-x-3">
             <div className="flex-shrink-0">
