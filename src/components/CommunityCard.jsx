@@ -10,6 +10,10 @@ import {
     arrayUnion, 
     arrayRemove, 
     increment,
+  setDoc,         // NEW: Import setDoc
+  deleteDoc,      // NEW: Import deleteDoc
+  serverTimestamp // NEW: Import serverTimestamp
+,
     setDoc,
     deleteDoc,
     serverTimestamp 
@@ -45,6 +49,7 @@ const CommunityCard = ({ community }) => {
     
     const userDocRef = doc(db, 'users', currentUser.uid);
     const communityDocRef = doc(db, 'communities', community.id);
+    // NEW: Create a unique ID for the community member document
     const memberDocId = `${currentUser.uid}_${community.id}`;
     const communityMemberRef = doc(db, "communityMembers", memberDocId);
     
@@ -53,12 +58,14 @@ const CommunityCard = ({ community }) => {
         // --- LEAVE LOGIC ---
         await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayRemove(community.id) });
         await updateDoc(communityDocRef, { numMembers: increment(-1) });
+        // NEW: Delete the community member document
         await deleteDoc(communityMemberRef);
         setIsJoined(false);
       } else {
         // --- JOIN LOGIC ---
         await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayUnion(community.id) });
         await updateDoc(communityDocRef, { numMembers: increment(1) });
+        // NEW: Create the community member document
         const memberData = {
           communityId: community.id,
           userId: currentUser.uid,

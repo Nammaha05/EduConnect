@@ -1,3 +1,5 @@
+// FULL COMPLETE CODE FOR HomePage.jsx
+
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import MainFeed from "../components/MainFeed";
 import ReportModal from "../components/ReportModal";

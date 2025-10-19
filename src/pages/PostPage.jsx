@@ -1,3 +1,5 @@
+// PostPage.jsx
+
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -87,14 +89,22 @@ export default function PostPage() {
     return () => unsubscribe();
   }, [postId, currentUser]);
 
+  // --- Delete handler ---
   const handleDelete = async () => {
     if (!currentUser || !post || currentUser.uid !== post.authorId) return;
-    if (window.confirm("Are you sure you want to delete this post? This cannot be undone.")) {
+
+    if (
+      window.confirm(
+        "Are you sure you want to delete this post? This cannot be undone."
+      )
+    ) {
       try {
         const postRef = doc(db, "posts", post.id);
         await updateDoc(postRef, { isDeleted: true });
+
         const communityRef = doc(db, "communities", post.communityId);
         await updateDoc(communityRef, { numPosts: increment(-1) });
+
         navigate(`/app/community/${post.communityId}`);
       } catch (err) {
         console.error("Error deleting post:", err);
@@ -105,6 +115,7 @@ export default function PostPage() {
 
   const handleVote = async (voteValue) => {
     if (!currentUser || !post) return;
+
     const postRef = doc(db, "posts", post.id);
     try {
       let change = 0;
@@ -241,6 +252,151 @@ export default function PostPage() {
     }
   };
 
+  const openReportModal1 = (target) => {
+    if (!currentUser) {
+      alert("You must be logged in to report.");
+      return;
+    }
+    setReportingTarget(target);
+    setIsReportModalOpen1(true);
+  };
+
+  const handleGoBackToCommunity = () => {
+    if (post?.communityId) navigate(`/app/community/${post.communityId}`);
+    else navigate(-1);
+  };
+
+  const handleReportSubmit = async (finalReason) => {
+    if (!currentUser || !post || !finalReason) return;
+    if (currentUser.uid === post.authorId) {
+      alert("You cannot report your own post.");
+      setIsReportModalOpen(false);
+      return;
+    }
+
+    const postRef = doc(db, "posts", post.id);
+    const userId = currentUser.uid;
+
+    if (post.reports?.[userId]) {
+      setIsReportModalOpen(false);
+      return;
+    }
+
+    const reportData = { reason: finalReason, reportedAt: serverTimestamp() };
+
+    try {
+      await updateDoc(postRef, {
+        isReported: true,
+        reportCount: increment(1),
+        [`reports.${userId}`]: reportData,
+        reportedTitle: post.title,
+        reportedContent: post.content || "",
+        reportedImageUrl: post.imageUrl || null,
+        lastReportedAt: serverTimestamp(),
+      });
+
+      setIsReportModalOpen(false);
+    } catch (err) {
+      console.error("Error reporting post:", err);
+    }
+  };
+
+  const handleReportSubmit1 = async (reason) => {
+    if (!currentUser || !post || !reportingTarget || !reason) return;
+
+    try {
+      const userDocSnap = await getDoc(doc(db, "users", currentUser.uid));
+      if (
+        !userDocSnap.exists() ||
+        !userDocSnap.data().joinedCommunitiesIDs?.includes(post.communityId)
+      ) {
+        alert(
+          "You must join this community to report content or members."
+        );
+        return;
+      }
+
+      if (currentUser.uid === reportingTarget.authorId) {
+        alert("You cannot report yourself.");
+        return;
+      }
+
+      const reportData = { reason, reportedAt: serverTimestamp() };
+
+      if (reportingTarget.type === "comment") {
+        const commentRef = doc(db, "comments", reportingTarget.id);
+        const commentSnap = await getDoc(commentRef);
+
+        if (
+          commentSnap.exists() &&
+          commentSnap.data().reports?.[currentUser.uid]
+        ) {
+          alert("You have already reported this comment.");
+          return;
+        }
+
+        const commentContent = commentSnap.data()?.content || "[content not found]";
+
+        await updateDoc(commentRef, {
+          isReported: true,
+          reportCount: increment(1),
+          [`reports.${currentUser.uid}`]: reportData,
+          reportedComment: commentContent,
+        });
+
+        alert("Comment reported successfully.");
+      }
+
+      if (reportingTarget.type === "user") {
+        const membersRef = collection(db, "communityMembers");
+        const q = query(
+          membersRef,
+          where("userId", "==", reportingTarget.authorId),
+          where("communityId", "==", post.communityId)
+        );
+
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+          const memberDocRef = querySnapshot.docs[0].ref;
+          const memberSnap = await getDoc(memberDocRef);
+
+          if (
+            memberSnap.exists() &&
+            memberSnap.data().reports?.[currentUser.uid]
+          ) {
+            alert("You have already reported this user in this community.");
+            return;
+          }
+
+          await updateDoc(memberDocRef, {
+            isReported: true,
+            reportCount: increment(1),
+            [`reports.${currentUser.uid}`]: reportData,
+            reason,
+          });
+
+          const commentRef = doc(db, "comments", reportingTarget.commentId);
+          await updateDoc(commentRef, {
+            [`authorReports.${currentUser.uid}`]: true,
+          });
+
+          alert("User reported successfully.");
+        } else {
+          console.warn(
+            "Could not find the author in the community's member list to report."
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Error submitting report:", err);
+      alert("Failed to submit report. Please try again.");
+    } finally {
+      setIsReportModalOpen1(false);
+      setReportingTarget(null);
+    }
+  };
+
   const formatTime = (timestamp) => {
     if (!timestamp) return "Just now";
     try {
@@ -256,11 +412,14 @@ export default function PostPage() {
 
   const handleImageClick = () => setIsImageViewerOpen(true);
 
-  if (isLoading) {
-    return <SkeletonPostPage />;
-  }
+  if (isLoading)
+    return (
+      <div className="flex justify-center items-center min-h-screen text-white">
+        Loading post...
+      </div>
+    );
 
-  if (!post) {
+  if (!post)
     return (
       <div className="flex justify-center items-center min-h-screen text-red-400">
         Post not found.
@@ -317,9 +476,11 @@ export default function PostPage() {
               >
                 <ArrowBigUpIcon />
               </button>
+
               <span className="font-bold text-xs text-gray-200">
                 {post.votes || 0}
               </span>
+
               <button
                 onClick={() => handleVote(-1)}
                 className={`p-1 rounded-full ${

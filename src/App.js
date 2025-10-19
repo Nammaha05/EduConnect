@@ -91,10 +91,16 @@ function App() {
                     <Route path="/app/create-post/:communityId" element={<CreatePostPage />} />
                     <Route path="/app/edit-post/:postId" element={<CreatePostPage />} />
                     <Route path="community/:communityId" element={<CommunityPage />} />
-                    <Route path="/app/community/:communityId/edit" element={<CommunityCreationPage />} />
+                      <Route path="/app/edit-post/:postId" element={<CreatePostPage />} />
+            <Route path="/app/community/:communityId/edit" element={<CommunityCreationPage />} />
 
                                 {/* Community Feed (dynamic communityId) */}
             <Route path="community/:communityId" element={<CommunityPage />} />
+             {/* NEW ROUTE FOR REVIEWING POSTS */}
+             <Route path="/app/community/:communityId/review" element={<ReviewPostsPage />} />
+              {/* NEW ROUTE FOR REVIEWING COMMENTS */}
+            <Route path="/app/community/:communityId/review-comments" element={<ReviewCommentsPage />} />
+  
              {/* NEW ROUTE FOR REVIEWING POSTS */}
              <Route path="/app/community/:communityId/review" element={<ReviewPostsPage />} />
               {/* NEW ROUTE FOR REVIEWING COMMENTS */}

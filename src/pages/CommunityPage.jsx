@@ -1,3 +1,5 @@
+// src/pages/CommunityPage.jsx
+
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -22,6 +24,8 @@ import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import PostCard from "../components/PostCard.jsx";
 import ReportModal from "../components/ReportModal.jsx";
+import { LoaderCircle } from "lucide-react"; // Or your preferred loading spinner
+import ReportModal from "../components/ReportModal.jsx";
 import SkeletonCommunityHeader from "../components/SkeletonCommunityHeader.jsx";
 import SkeletonPostCard from "../components/SkeletonPostCard.jsx";
 
@@ -33,9 +37,10 @@ export default function CommunityPage() {
   const [isJoined, setIsJoined] = useState(false);
   const [posts, setPosts] = useState([]);
   
-  const [pageLoading, setPageLoading] = useState(true);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [isLoading, setIsLoading] = useState(false); 
+  // --- STATE CHANGES ---
+  const [pageLoading, setPageLoading] = useState(true); // NEW: Master loading state
+  const [isProcessing, setIsProcessing] = useState(false); // For join/leave button
+  const [isLoading, setIsLoading] = useState(false); // For loading more posts
   
   const { currentUser } = useAuth();
   const [hasMore, setHasMore] = useState(true);
@@ -49,27 +54,33 @@ export default function CommunityPage() {
     community?.moderatorIds?.includes(currentUser?.uid) ||
     community?.ownerId === currentUser?.uid;
 
+  // --- NEW: COMBINED USEEFFECT FOR INITIAL DATA ---
   useEffect(() => {
     const fetchInitialData = async () => {
       setPageLoading(true);
       try {
+        // Fetch community details and join status at the same time
         const communityDocRef = doc(db, "communities", communityId);
         const communityPromise = getDoc(communityDocRef);
         
-        let joinPromise = Promise.resolve(null);
+        let joinPromise = Promise.resolve(null); // Default promise
         if (currentUser) {
           const userDocRef = doc(db, "users", currentUser.uid);
           joinPromise = getDoc(userDocRef);
         }
 
+        // Wait for both to complete
         const [communitySnap, userSnap] = await Promise.all([communityPromise, joinPromise]);
 
+        // Process community data
         if (communitySnap.exists()) {
           setCommunity({ id: communitySnap.id, ...communitySnap.data() });
         } else {
           console.error("Community not found");
+          // Optionally navigate to a 404 page
         }
 
+        // Process user join status
         if (userSnap && userSnap.exists()) {
           const userData = userSnap.data();
           setIsJoined(
@@ -79,22 +90,26 @@ export default function CommunityPage() {
       } catch (err) {
         console.error("Error fetching initial community data:", err);
       } finally {
-        setPageLoading(false);
+        setPageLoading(false); // Turn off the main loader
       }
     };
 
     fetchInitialData();
   }, [communityId, currentUser]);
 
-  useEffect(() => {
-    if (!community) return; 
 
+  // This useEffect now ONLY fetches posts, and it depends on `community`
+  useEffect(() => {
+    if (!community) return; // Don't fetch posts until we have community info
+
+    // Reset post state when community changes
     setPosts([]);
     setLastVisible(null);
     setHasMore(true);
     
+    // Fetch the first page of posts
     fetchPosts(true); 
-  }, [community]); 
+  }, [community]); // It re-runs if the community object changes
 
 
   const fetchPosts = useCallback(
@@ -106,6 +121,7 @@ export default function CommunityPage() {
         const postsRef = collection(db, "posts");
         const queryConstraints = [
           where("communityId", "==", communityId),
+          where("isDeleted", "==", false),
           where("isDeleted", "==", false),
           orderBy("createdAt", "desc"),
           limit(POSTS_PER_PAGE),
@@ -141,6 +157,9 @@ export default function CommunityPage() {
     [communityId, lastVisible, hasMore, isLoading, community]
   );
   
+  // ... other functions (handleDeletePost, handleJoinLeave, etc.) remain the same ...
+  // handleDeletePost, handleReportSubmit, lastPostElementRef, handleJoinLeave...
+
   const lastPostElementRef = useCallback(
     (node) => {
       if (isLoading) return;
@@ -148,7 +167,7 @@ export default function CommunityPage() {
 
       observer.current = new IntersectionObserver((entries) => {
         if (entries[0].isIntersecting && hasMore) {
-          fetchPosts(false);
+          fetchPosts(false); // Always pass false for subsequent loads
         }
       });
 
@@ -269,6 +288,7 @@ export default function CommunityPage() {
   return (
     <>
       <div className="w-full lg:w-[42rem] p-4 text-white">
+        {/* Community Header */}
         <div className="bg-slate-900 rounded-lg p-6 mb-6 border border-white/10">
           <div className="h-24 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg mb-4"></div>
           <h1 className="text-2xl font-bold mb-2">
@@ -302,6 +322,7 @@ export default function CommunityPage() {
           </div>
         </div>
 
+        {/* Posts Feed */}
         {posts.map((post, index) =>
           posts.length === index + 1 ? (
             <div ref={lastPostElementRef} key={post.id}>
@@ -323,6 +344,7 @@ export default function CommunityPage() {
           )
         )}
         
+        {/* Status Messages */}
         {isLoading && (
           <p className="text-center text-gray-400 py-4">Loading more posts...</p>
         )}
