@@ -120,7 +120,7 @@ const CommunityCard = ({ community }) => {
             : 'bg-purple-600 text-white hover:bg-purple-700'} 
           ${isProcessing || community.ownerId === currentUser?.uid ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
-        {isJoined ? <><Check size={16}/> Joined</> : 'Join'}
+        {isJoined ? <> Leave</> : 'Join'}
       </button>
     </div>
   );
