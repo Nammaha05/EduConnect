@@ -117,7 +117,7 @@ const CommunityRightSidebar = () => {
         const unsubscribeMembers = onSnapshot(membersQuery, (querySnapshot) => {
             const membersList = querySnapshot.docs.map(doc => ({
                 id: doc.id,
-                displayName: doc.data().displayName,
+                username: doc.data().username,
             }));
             setMembers(membersList);
         }, (err) => {
@@ -136,7 +136,7 @@ const CommunityRightSidebar = () => {
             alert("You cannot remove yourself. Please use the 'Leave' button.");
             return;
         }
-        if (window.confirm(`Are you sure you want to remove ${memberToRemove.displayName} from the community?`)) {
+        if (window.confirm(`Are you sure you want to remove ${memberToRemove.username} from the community?`)) {
             try {
                 const userDocRef = doc(db, 'users', memberToRemove.id);
                 const communityDocRef = doc(db, 'communities', communityId);
@@ -257,7 +257,7 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                                     return (
                                         <div key={member.id} className="flex justify-between items-center text-sm text-gray-300 group">
                                             <div className='flex items-center gap-2'>
-                                                <span>{member.displayName}</span>
+                                                <span>{member.username}</span>
                                                 {isMemberOwner && <span className='text-xs font-bold text-purple-400'>(Owner)</span>}
                                                 {isMemberModerator && !isMemberOwner && <span className='text-xs font-semibold text-cyan-400'>(Moderator)</span>}
                                             </div>
@@ -322,7 +322,7 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                         </button>
                         {isModeratorsOpen && (
                              <div className="mt-2 text-sm text-gray-400">
-                                <p>m/{ownerUsername} (Owner)</p>
+                               {/*} <p>m/{ownerUsername} (Owner)</p>*/}
                                 {moderatorUsernames.map((username, idx) => (
                                     <p key={idx}>m/{username}</p>
                                 ))}
