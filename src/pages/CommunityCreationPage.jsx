@@ -17,7 +17,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash, X, LoaderCircle } from 'lucide-react';
 import { debounce } from 'lodash';
-import TagSelectorModal from '../components/TagSelectorModal';
+import TagSelectorModal from '../components/TagSelectorModal.jsx';
 
 const CommunityCreationPage = () => {
     const { currentUser } = useAuth();
@@ -37,7 +37,13 @@ const CommunityCreationPage = () => {
     const [pageLoading, setPageLoading] = useState(true); // NEW: For initial data fetch in edit mode
     const [success, setSuccess] = useState('');
     const [nameError, setNameError] = useState('');
-    const [errors, setErrors] = useState({});
+    const [error, setError] = useState('');
+    const [errors, setErrors] = useState({
+         communityName: '',
+        description: '',
+        title: '',
+        tags: '',
+    });
     const [isTagModalOpen, setIsTagModalOpen] = useState(false);
 
     // Refs for auto-scroll on validation error
@@ -88,11 +94,16 @@ const CommunityCreationPage = () => {
         // Fetch all available tags for the tag selector
         const fetchTags = async () => {
             try {
+                const tagsCollectionRef = collection(db, 'tags');
                 const tagsSnapshot = await getDocs(collection(db, 'tags'));
-                const tagsList = tagsSnapshot.docs.map(doc => doc.data().name);
+                const tagsList = tagsSnapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                }));
                 setAvailabletags(tagsList);
             } catch (err) {
                 console.error("Error fetching tags:", err);
+                 setError("Failed to load tags.");
             }
         };
 
@@ -315,6 +326,7 @@ const CommunityCreationPage = () => {
                             <label className="block text-lg font-medium text-gray-400 mb-2">Community Tags</label>
                             <div className="p-3 bg-white/5 border border-white/20 rounded-lg">
                                 <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
+                                    {selectedTags.length === 0 && <p className="text-gray-400 text-sm">No tags selected</p>}
                                     {selectedTags.map(tag => (
                                         <div key={tag} className="flex items-center gap-2 bg-purple-600/50 text-white px-3 py-1 rounded-full text-sm">
                                             <span>{tag}</span>
@@ -325,7 +337,7 @@ const CommunityCreationPage = () => {
                                     ))}
                                 </div>
                                 <button type="button" onClick={() => setIsTagModalOpen(true)} className="w-full text-purple-300 font-semibold hover:bg-white/10 py-2 rounded-lg transition-colors">
-                                    Add or Change Tags
+                                    Add tags
                                 </button>
                             </div>
                             {errors.tags && <p className="text-red-400 mt-2 text-sm">{errors.tags}</p>}

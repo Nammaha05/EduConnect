@@ -19,7 +19,7 @@ export default function MainFeed({ posts, loading, onReportClick, onDeleteClick,
   }
 
   return (
-    <div className="w-full lg:w-[42rem] p-4">
+    <div className="w-full p-4">
       {posts.map((post, index) => {
         // If this is the last post in the array...
         if (posts.length === index + 1) {
@@ -43,32 +43,6 @@ export default function MainFeed({ posts, loading, onReportClick, onDeleteClick,
               onDeleteClick={() => onDeleteClick(post.id, post.communityId)}
             />
           )
-        }
-      })}
-    </div>
-  );
-}
-
-      {posts.map((post, index) => {
-        if (posts.length === index + 1) {
-          return (
-            <div ref={lastPostElementRef} key={post.id}>
-              <PostCard 
-                post={post}
-                onReportClick={onReportClick} 
-                onDeleteClick={() => onDeleteClick(post.id, post.communityId)}
-              />
-            </div>
-          );
-        } else {
-          return (
-            <PostCard 
-              key={post.id} 
-              post={post}
-              onReportClick={onReportClick}
-              onDeleteClick={() => onDeleteClick(post.id, post.communityId)}
-            />
-          );
         }
       })}
     </div>

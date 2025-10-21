@@ -26,7 +26,7 @@ import SettingsPage from './pages/SettingsPage.jsx';
 import PostPage from './pages/PostPage.jsx';
 
 import ReviewPostsPage from './pages/ReviewPostspage.jsx'; // Import the new component
-import ReviewCommentsPage from './pages/ReviewCommentsPage';
+import ReviewCommentsPage from './pages/ReviewCommentsPage1.jsx';
 
 import StudyGroupPage from './features/StudyGroup/pages/StudyGroupPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';

@@ -17,6 +17,7 @@ import { db } from '../firebase.jsx';
 import { useAuth } from '../context/AuthContext';
 // UPDATED ICON IMPORT
 import { Edit, ChevronDown, Trash2, MoreVertical } from 'lucide-react';
+import SkeletonCommunityRightSidebar from './SkeletonCommunityRightSidebar.jsx';
 
 const CommunityRightSidebar = () => {
     const { communityId } = useParams();
@@ -36,6 +37,7 @@ const CommunityRightSidebar = () => {
     const [isMembersOpen, setIsMembersOpen] = useState(true);
 // ADD THIS LINE
     const [memberMenuOpen, setMemberMenuOpen] = useState(null); 
+    const [isJoined, setIsJoined] = useState(false);
 
     const MAX_DESCRIPTION_LENGTH = 150;
 
@@ -62,6 +64,19 @@ const CommunityRightSidebar = () => {
                 const isUserModerator = moderatorIds.includes(currentUser.uid);
                 setIsOwner(isUserOwner);
                 setIsModerator(isUserOwner || isUserModerator);
+                // =========================================start
+                try {
+                    const userDocRef = doc(db, 'users', currentUser.uid);
+                    const userDocSnap = await getDoc(userDocRef);
+                    if (userDocSnap.exists()) {
+                        const userData = userDocSnap.data();
+                        const hasJoined = userData.joinedCommunitiesIDs?.includes(communityId) || false;
+                        setIsJoined(hasJoined);
+                    }
+                } catch (err) {
+                    console.error("Error checking user membership:", err);
+                }
+                // ======================================end
                 try {
                     let currentOwnerUsername = '';
                     if (ownerId) {
@@ -183,8 +198,9 @@ const CommunityRightSidebar = () => {
 
     const toggleTruncate = () => setIsTruncated(!isTruncated);
     const handleEditClick = () => navigate(`/app/community/${communityId}/edit`);
+const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study-group`);
 
-    if (loading) return <p className="text-center mt-8 text-gray-400">Loading community info...</p>;
+  if (loading) return <SkeletonCommunityRightSidebar />;
     if (error) return <p className="text-center mt-8 text-red-400">{error}</p>;
     if (!community) return null;
 
@@ -316,6 +332,21 @@ const CommunityRightSidebar = () => {
                 )}
             </div>
             
+              {/* Study Group */}
+        <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 mb-4 border border-white/10">
+      {isJoined && (
+        <div  className="flex flex-col items-center">
+          <h2 className="font-bold text-gray-200 text-lg mb-3">Study Group</h2>
+          <p className="text-sm text-gray-400 mb-4">Chat with community members in real-time</p>
+          <button
+            onClick={handleJoinStudyGroup}
+            className="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium transition-colors duration-300"
+          >
+            Study Group
+          </button>
+        </div>
+      )}
+      </div>
             {/* Footer */}
             <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 text-xs text-gray-400 border border-white/10">
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
