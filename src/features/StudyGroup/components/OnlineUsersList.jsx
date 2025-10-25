@@ -114,7 +114,7 @@ const OnlineUsersList = ({ communityId }) => {
   if (loading) {
     return (
       <div className="p-4">
-        <div className="text-sm text-gray-400 mb-2">Members - {members.length}</div>
+        <div className="text-sm text-gray-400 mb-2">Study Buddies - {members.length}</div>
         <div className="space-y-2">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="animate-pulse">
@@ -129,7 +129,7 @@ const OnlineUsersList = ({ communityId }) => {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="p-4">
-        <div className="text-sm text-gray-400 mb-4">Members - {members.length}</div>
+        <div className="text-sm text-gray-400 mb-4">Study Buddies - {members.length}</div>
         <div className="space-y-2">
           {members.map((member) => (
             <div key={member.id} className="flex items-center space-x-3 p-2 rounded-lg hover:bg-slate-700 transition-colors">

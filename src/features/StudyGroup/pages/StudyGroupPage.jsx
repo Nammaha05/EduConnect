@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc, setDoc, deleteDoc, where, limit, getDocs } from 'firebase/firestore';
 import { db } from '../../../firebase.jsx';
 import { useAuth } from '../../../context/AuthContext.jsx';
+import { useVoice } from '../../../context/VoiceContext.jsx';
 import MessageList from '../components/MessageList.jsx';
 import MessageInput from '../components/MessageInput.jsx';
+import MessageSearch from '../components/MessageSearch.jsx';
 import OnlineUsersList from '../components/OnlineUsersList.jsx';
-import VoiceChannel from '../components/VoiceChannel.jsx';
+
 import { updateLastActive } from '../utils/activityUtils.js';
 import useSoundManager from '../../../hooks/useSoundManager.js';
 import SkeletonStudyGroupPage from '../../../components/SkeletonStudyGroupPage.jsx';
@@ -16,22 +18,25 @@ const StudyGroupPage = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { playSound } = useSoundManager();
+  const { isConnected, isMuted, speakingUsers, participants, joinVoiceChannel, leaveVoiceChannel, toggleMute } = useVoice();
   const [messages, setMessages] = useState([]);
   const [pinnedMessages, setPinnedMessages] = useState([]);
   const [community, setCommunity] = useState(null);
   const [isJoined, setIsJoined] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [membersCollapsed, setMembersCollapsed] = useState(false);
-  const messagesEndRef = useRef(null);
-  const messagesContainerRef = useRef(null);
-  const [isNearBottom, setIsNearBottom] = useState(true);
-  const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+  const [membersCollapsed, setMembersCollapsed] = useState(true);
+  const [replyingTo, setReplyingTo] = useState(null);
   const [showPinDropdown, setShowPinDropdown] = useState(false);
+  const [typingUsers, setTypingUsers] = useState({});
+  const [userProfiles, setUserProfiles] = useState({});
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMoreMessages, setHasMoreMessages] = useState(true);
+  const [lastMessageDoc, setLastMessageDoc] = useState(null);
+  const [previousParticipants, setPreviousParticipants] = useState([]);
+  const [lastReadMessageId, setLastReadMessageId] = useState(null);
+  const [showSearch, setShowSearch] = useState(false);
+  const typingTimeoutRef = useRef(null);
 
-  // Memoize VoiceChannel to prevent unnecessary re-renders
-  const memoizedVoiceChannel = useMemo(() => (
-    <VoiceChannel communityId={communityId} communityName={community?.communityName} />
-  ), [communityId, community?.communityName]);
 
   // Check membership and fetch community data
   useEffect(() => {
@@ -105,10 +110,6 @@ const StudyGroupPage = () => {
 
         if (genuinelyNewMessages.length > 0) {
           playSound('message_received');
-          // Auto-scroll only if user is near bottom
-          if (isNearBottom) {
-            setTimeout(() => scrollToBottom(), 100);
-          }
         }
 
         return newMessages;
@@ -118,60 +119,50 @@ const StudyGroupPage = () => {
     return () => unsubscribe();
   }, [communityId, isJoined, currentUser.uid]);
 
-  // Pinned messages listener
+  // Real-time pinned messages listener
   useEffect(() => {
     if (!isJoined || !communityId) return;
 
-    const messagesRef = collection(db, 'communities', communityId, 'studyGroupMessages');
-    const q = query(messagesRef, orderBy('pinnedAt', 'desc'));
+    const pinnedMessagesRef = collection(db, 'communities', communityId, 'studyGroupMessages');
+    const pinnedQuery = query(
+      pinnedMessagesRef,
+      where('isPinned', '==', true),
+      orderBy('pinnedAt', 'desc')
+    );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const pinnedMsgs = snapshot.docs
-        .map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        }))
-        .filter(msg => msg.isPinned && !msg.deleted)
-        .slice(0, 5); // Limit to 5 pinned messages
-
-      setPinnedMessages(pinnedMsgs);
+    const unsubscribe = onSnapshot(pinnedQuery, (snapshot) => {
+      const pinned = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setPinnedMessages(pinned);
     });
 
     return () => unsubscribe();
   }, [communityId, isJoined]);
 
-  // Scroll event listener to track user position
+  // Real-time typing listener
   useEffect(() => {
-    const container = messagesContainerRef.current;
-    if (!container) return;
+    if (!isJoined || !communityId) return;
 
-    const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
-      setIsNearBottom(distanceFromBottom < 100); // Within 100px of bottom
-    };
+    const typingRef = collection(db, 'communities', communityId, 'typing');
 
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, []);
+    const unsubscribe = onSnapshot(typingRef, (snapshot) => {
+      const typingData = {};
+      snapshot.docs.forEach(doc => {
+        const data = doc.data();
+        typingData[doc.id] = data; // doc.id is the userId
+      });
+      setTypingUsers(typingData);
+    });
 
-  // Auto-scroll to bottom on initial load
-  useEffect(() => {
-    if (messages.length > 0 && !hasScrolledToBottom) {
-      // Small delay to ensure DOM is updated
-      setTimeout(() => {
-        scrollToBottom();
-        setHasScrolledToBottom(true);
-      }, 100);
-    }
-  }, [messages.length, hasScrolledToBottom]);
+    return () => unsubscribe();
+  }, [communityId, isJoined]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
 
-  const handleSendMessage = async (messageData) => {
-    if (!currentUser || !communityId) return;
+
+  const handleSendMessage = async (input) => {
+    if (!input || !currentUser || !communityId) return;
 
     try {
       // Get current user data for username
@@ -181,42 +172,53 @@ const StudyGroupPage = () => {
 
       const messagesRef = collection(db, 'communities', communityId, 'studyGroupMessages');
 
-      // Base message data
-      const baseMessage = {
-        authorId: currentUser.uid,
-        username: username,
-        createdAt: serverTimestamp()
-      };
+      // Check if input is a JSON string (for media/poll messages)
+      let messageData;
+      try {
+        const parsed = JSON.parse(input);
+        if (parsed && typeof parsed === 'object' && parsed.type) {
+          // This is a structured message (media/poll)
+          messageData = {
+            authorId: currentUser.uid,
+            username: username,
+            type: parsed.type,
+            createdAt: serverTimestamp(),
+            ...parsed
+          };
+        } else {
+          // This is regular text that happens to be JSON-parseable
+          messageData = {
+            authorId: currentUser.uid,
+            username: username,
+            text: input.trim(),
+            createdAt: serverTimestamp()
+          };
+        }
+      } catch (e) {
+        // Not JSON, treat as regular text
+        messageData = {
+          authorId: currentUser.uid,
+          username: username,
+          text: input.trim(),
+          createdAt: serverTimestamp()
+        };
+      }
 
-      // Handle different message types
-      if (typeof messageData === 'string') {
-        // Regular text message
-        if (!messageData.trim()) return;
-        await addDoc(messagesRef, {
-          ...baseMessage,
-          type: 'text',
-          text: messageData.trim()
-        });
-      } else if (messageData.type === 'media') {
-        await addDoc(messagesRef, {
-          ...baseMessage,
-          type: 'media',
-          text: messageData.caption || '',
-          mediaUrl: messageData.mediaUrl,
-          mediaName: messageData.mediaName,
-          mediaSize: messageData.mediaSize,
-          mediaType: messageData.mediaType
-        });
-      } else if (messageData.type === 'poll') {
-        await addDoc(messagesRef, {
-          ...baseMessage,
-          type: 'poll',
-          text: messageData.pollQuestion,
-          pollQuestion: messageData.pollQuestion,
-          pollOptions: messageData.pollOptions,
-          pollMultiple: messageData.pollMultiple,
-          pollEndsAt: messageData.pollEndsAt || null
-        });
+      // Include reply context if replying to a message
+      if (replyingTo) {
+        messageData.replyTo = replyingTo.id;
+        messageData.replyToData = {
+          username: replyingTo.username,
+          text: replyingTo.text || (replyingTo.type === 'media' ? 'Media message' : 'Message'),
+          createdAt: replyingTo.createdAt
+        };
+      }
+
+      await addDoc(messagesRef, messageData);
+
+      // Clear reply state after successful send
+      if (replyingTo) {
+        setReplyingTo(null);
       }
 
       // Play message sent sound
@@ -259,6 +261,55 @@ const StudyGroupPage = () => {
     }
   };
 
+  const handleReplyTo = (message) => {
+    setReplyingTo(message);
+  };
+
+  const handleCancelReply = () => {
+    setReplyingTo(null);
+  };
+
+  const handleTypingStart = async () => {
+    if (!communityId || !currentUser) return;
+
+    // Clear any existing timeout
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    try {
+      const typingRef = doc(db, 'communities', communityId, 'typing', currentUser.uid);
+      await setDoc(typingRef, {
+        userId: currentUser.uid,
+        timestamp: serverTimestamp()
+      });
+
+      // Auto-stop typing after 3 seconds of inactivity
+      typingTimeoutRef.current = setTimeout(() => {
+        handleTypingStop();
+      }, 3000);
+    } catch (error) {
+      console.error('Error setting typing status:', error);
+    }
+  };
+
+  const handleTypingStop = async () => {
+    if (!communityId || !currentUser) return;
+
+    // Clear the timeout
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+
+    try {
+      const typingRef = doc(db, 'communities', communityId, 'typing', currentUser.uid);
+      await deleteDoc(typingRef);
+    } catch (error) {
+      console.error('Error removing typing status:', error);
+    }
+  };
+
   const handlePinMessage = async (messageId) => {
     if (!communityId) return;
 
@@ -271,12 +322,6 @@ const StudyGroupPage = () => {
       const messageData = messageDoc.data();
       const isCurrentlyPinned = messageData.isPinned;
 
-      // Check if we're trying to pin and already have 5 pinned messages
-      if (!isCurrentlyPinned && pinnedMessages.length >= 5) {
-        // Could show a toast here, but for now just prevent
-        return;
-      }
-
       await updateDoc(messageRef, {
         isPinned: !isCurrentlyPinned,
         pinnedAt: !isCurrentlyPinned ? serverTimestamp() : null,
@@ -284,6 +329,73 @@ const StudyGroupPage = () => {
       });
     } catch (error) {
       console.error('Error pinning/unpinning message:', error);
+    }
+  };
+
+  const handleAddReaction = async (messageId, emoji) => {
+    if (!communityId || !currentUser) return;
+
+    try {
+      const messageRef = doc(db, 'communities', communityId, 'studyGroupMessages', messageId);
+      const messageDoc = await getDoc(messageRef);
+
+      if (!messageDoc.exists()) return;
+
+      const messageData = messageDoc.data();
+      const reactions = messageData.reactions || {};
+
+      // Initialize emoji array if it doesn't exist
+      if (!reactions[emoji]) {
+        reactions[emoji] = [];
+      }
+
+      // Add user to emoji reactions if not already there
+      if (!reactions[emoji].includes(currentUser.uid)) {
+        reactions[emoji].push(currentUser.uid);
+
+        await updateDoc(messageRef, {
+          reactions: reactions
+        });
+      }
+    } catch (error) {
+      console.error('Error adding reaction:', error);
+    }
+  };
+
+  const handleRemoveReaction = async (messageId, emoji) => {
+    if (!communityId || !currentUser) return;
+
+    try {
+      const messageRef = doc(db, 'communities', communityId, 'studyGroupMessages', messageId);
+      const messageDoc = await getDoc(messageRef);
+
+      if (!messageDoc.exists()) return;
+
+      const messageData = messageDoc.data();
+      const reactions = messageData.reactions || {};
+
+      // Remove user from emoji reactions
+      if (reactions[emoji]) {
+        reactions[emoji] = reactions[emoji].filter(userId => userId !== currentUser.uid);
+
+        // Remove emoji if no users left
+        if (reactions[emoji].length === 0) {
+          delete reactions[emoji];
+        }
+
+        await updateDoc(messageRef, {
+          reactions: reactions
+        });
+      }
+    } catch (error) {
+      console.error('Error removing reaction:', error);
+    }
+  };
+
+  const handleScrollToMessage = (messageId) => {
+    const messageElement = document.getElementById(`message-${messageId}`);
+    if (messageElement) {
+      messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   };
 
@@ -296,34 +408,170 @@ const StudyGroupPage = () => {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <h2 className="text-xl font-bold text-gray-200 mb-2">Access Denied</h2>
-          <p className="text-gray-400">You must be a member of this community to join the study group.</p>
-        </div>
+        <p className="text-gray-400">You must be a member of this community to join the study group.</p>
       </div>
     );
   }
 
   return (
-    <div className="w-full h-[calc(100vh-8rem)] bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 shadow-2xl">
+    <div className="w-full h-[calc(100vh-8rem)] bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 shadow-2xl relative">
       <div className="flex h-full">
-        {/* Left Sidebar - Study Group Info + Voice Chat */}
-        <div className="w-64 min-w-64 max-w-80 bg-slate-800 flex flex-col border-r border-slate-700">
-          {/* Study Group Header */}
-          <div className="p-6 border-b border-slate-700 bg-gradient-to-r from-indigo-600/20 to-purple-600/20">
-            <Link to={`/app/community/${communityId}`} className="text-xl font-bold text-white mb-1 hover:text-blue-300 transition-colors cursor-pointer">{community.communityName}</Link>
-            <p className="text-sm text-slate-300 font-medium">Study Group Chat</p>
-            <div className="mt-2 w-12 h-1 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full"></div>
-          </div>
-
-          {/* Voice Chat Section */}
-          {memoizedVoiceChannel}
-        </div>
+        {/* Community Sidebar - Removed for cleaner UI */}
 
         {/* Main Chat Area */}
         <div className="flex-1 flex flex-col bg-slate-900">
-          {/* Chat Header */}
-          <div className="h-12 bg-slate-800 border-b border-slate-700 flex items-center px-4 relative">
-           
-            <div className="ml-auto flex items-center space-x-3">
+          {/* Unified Full-Width Header */}
+          <div className={`${isConnected ? 'h-24' : 'h-16'} bg-gradient-to-r from-indigo-600/20 to-purple-600/20 flex items-center px-6 relative transition-all duration-300`}>
+            {/* Community Info - Left Side */}
+            <div className="flex items-center space-x-4">
+              <div>
+                <Link to={`/app/community/${communityId}`} className="text-xl font-bold text-white hover:text-blue-300 transition-colors cursor-pointer">{community.communityName}</Link>
+                <p className="text-sm text-slate-300 font-medium">Study Group Chat</p>
+              </div>
+            </div>
+
+            {/* Voice Controls - Center */}
+            <div className="flex-1 flex justify-center">
+              {isConnected ? (
+                /* Connected: Simple Voice UI */
+                <div className="flex items-center space-x-4">
+                  {/* Voice Participants - Simple Horizontal Row */}
+                  <div className="flex items-center space-x-2">
+                    {participants.slice(0, 6).map((participant) => {
+                      const isSpeaking = speakingUsers.has(participant.userId);
+                      const isMuted = participant.isMuted;
+
+                      return (
+                        <div
+                          key={participant.userId}
+                          className={`relative w-8 h-8 rounded-full border-2 transition-all duration-300 ${
+                            isSpeaking
+                              ? 'border-green-400 shadow-lg shadow-green-400/50'
+                              : 'border-slate-600'
+                          } ${isMuted ? 'opacity-60' : ''}`}
+                          title={`${participant.username}${isMuted ? ' (Muted)' : ''}`}
+                        >
+                          <img
+                            src={participant.profilePictureUrl || '/default-avatar.png'}
+                            alt={participant.username}
+                            className="w-full h-full rounded-full object-cover"
+                            onError={(e) => {
+                              e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(participant.username)}&background=6366f1&color=fff&size=32`;
+                            }}
+                          />
+                          {/* Mute Indicator */}
+                          {isMuted && (
+                            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
+                              <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M13.477 14.89A6 6 0 015 10a6 6 0 1112 0 6 6 0 01-1.523 4.89l-2.317-2.317A3.5 3.5 0 008.5 10a3.5 3.5 0 00-1.965 1.172l-2.317-2.317zM10 18a8 8 0 100-16 8 8 0 000 16zM7.708 5.293l2.317 2.317A3.5 3.5 0 0111.5 10a3.5 3.5 0 01-1.172 2.586l2.317 2.317A6 6 0 0015 10a6 6 0 00-7.292-5.707z" clipRule="evenodd" />
+                              </svg>
+                            </div>
+                          )}
+                          {/* Speaking Indicator */}
+                          {isSpeaking && (
+                            <div className="absolute inset-0 rounded-full border-2 border-green-400 animate-pulse"></div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {participants.length > 6 && (
+                      <span className="text-xs text-slate-400 bg-slate-700/50 px-2 py-1 rounded-full">
+                        +{participants.length - 6}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Voice Controls */}
+                  <div className="flex items-center space-x-3">
+                    <button
+                      onClick={toggleMute}
+                      className={`px-3 py-2 rounded-lg transition-colors flex items-center gap-2 text-sm ${
+                        isMuted
+                          ? 'bg-red-600 hover:bg-red-700 text-white'
+                          : 'bg-green-600 hover:bg-green-700 text-white'
+                      }`}
+                      title={isMuted ? 'Unmute' : 'Mute'}
+                    >
+                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        {isMuted ? (
+                          <path fillRule="evenodd" d="M13.477 14.89A6 6 0 015 10a6 6 0 1112 0 6 6 0 01-1.523 4.89l-2.317-2.317A3.5 3.5 0 008.5 10a3.5 3.5 0 00-1.965 1.172l-2.317-2.317zM10 18a8 8 0 100-16 8 8 0 000 16zM7.708 5.293l2.317 2.317A3.5 3.5 0 0111.5 10a3.5 3.5 0 01-1.172 2.586l2.317 2.317A6 6 0 0015 10a6 6 0 00-7.292-5.707z" clipRule="evenodd" />
+                        ) : (
+                          <path fillRule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clipRule="evenodd" />
+                        )}
+                      </svg>
+                      <span>{isMuted ? 'Unmute' : 'Mute'}</span>
+                    </button>
+
+                    <button
+                      onClick={leaveVoiceChannel}
+                      className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors flex items-center gap-2 text-sm"
+                      title="Leave Voice Channel"
+                    >
+                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                      </svg>
+                      <span>Leave</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Not Connected: Preview Mode */
+                <div className="flex items-center space-x-3">
+                  <button
+                    onClick={() => joinVoiceChannel(communityId, community?.communityName)}
+                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors flex items-center gap-2 text-sm"
+                    title="Join Voice Channel"
+                  >
+                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clipRule="evenodd" />
+                    </svg>
+                    <span>Join Voice</span>
+                  </button>
+
+                  {/* Preview Avatars */}
+                  {participants.length > 0 && (
+                    <div className="flex items-center space-x-1">
+                      {participants.slice(0, 3).map((participant) => (
+                        <div
+                          key={participant.userId}
+                          className="w-6 h-6 rounded-full border border-slate-600 overflow-hidden"
+                          title={participant.username}
+                        >
+                          <img
+                            src={participant.profilePictureUrl || '/default-avatar.png'}
+                            alt={participant.username}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(participant.username)}&background=6366f1&color=fff&size=24`;
+                            }}
+                          />
+                        </div>
+                      ))}
+                      {participants.length > 3 && (
+                        <span className="text-xs text-slate-400 bg-slate-700/50 px-2 py-1 rounded-full">
+                          +{participants.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Chat Controls - Right Side */}
+            <div className="flex items-center space-x-3">
+              {/* Unread Messages Counter */}
+              {(() => {
+                const unreadCount = messages.length > 0 && lastReadMessageId
+                  ? messages.filter(msg => msg.id > lastReadMessageId && msg.authorId !== currentUser.uid).length
+                  : 0;
+                return unreadCount > 0 ? (
+                  <div className="bg-blue-600 text-white text-xs px-2 py-1 rounded-full font-medium">
+                    {unreadCount} new
+                  </div>
+                ) : null;
+              })()}
+
               <div className="text-xs text-slate-400">
                 {community.numMembers} members
               </div>
@@ -333,7 +581,7 @@ const StudyGroupPage = () => {
                 <div className="relative">
                   <button
                     onClick={() => setShowPinDropdown(!showPinDropdown)}
-                    className="relative text-slate-400 hover:text-yellow-400 p-1.5 rounded hover:bg-slate-700 transition-colors"
+                    className="relative text-slate-400 hover:text-yellow-400 p-1.5 rounded hover:bg-slate-700/50 transition-colors"
                     title="View pinned messages"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -412,9 +660,20 @@ const StudyGroupPage = () => {
                 </div>
               )}
 
+              {/* Search Button */}
+              <button
+                onClick={() => setShowSearch(true)}
+                className="text-slate-400 hover:text-white p-1.5 rounded hover:bg-slate-700/50 transition-colors"
+                title="Search messages"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </button>
+
               <button
                 onClick={() => setMembersCollapsed(!membersCollapsed)}
-                className="text-slate-400 hover:text-white p-1.5 rounded hover:bg-slate-700 transition-colors"
+                className="text-slate-400 hover:text-white p-1.5 rounded hover:bg-slate-700/50 transition-colors"
                 title={membersCollapsed ? "Show Members" : "Hide Members"}
               >
                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -425,7 +684,7 @@ const StudyGroupPage = () => {
           </div>
 
           {/* Messages Area */}
-          <div ref={messagesContainerRef} className="flex-1 overflow-y-auto bg-slate-900 p-4">
+          <div className="flex-1 overflow-y-auto bg-slate-900 p-4">
             <MessageList
               messages={messages}
               pinnedMessages={pinnedMessages}
@@ -434,28 +693,46 @@ const StudyGroupPage = () => {
               onEditMessage={handleEditMessage}
               onDeleteMessage={handleDeleteMessage}
               onPinMessage={handlePinMessage}
+              onAddReaction={handleAddReaction}
+              onRemoveReaction={handleRemoveReaction}
+              onReplyTo={handleReplyTo}
+              onScrollToMessage={handleScrollToMessage}
+              typingUsers={typingUsers}
+              userProfiles={userProfiles}
+              lastReadMessageId={lastReadMessageId}
             />
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Message Input */}
           <div className="bg-slate-800 p-4 border-t border-slate-700">
-            <MessageInput onSendMessage={handleSendMessage} />
+            <MessageInput
+              onSendMessage={handleSendMessage}
+              replyingTo={replyingTo}
+              onCancelReply={handleCancelReply}
+              onTypingStart={handleTypingStart}
+              onTypingStop={handleTypingStop}
+            />
           </div>
         </div>
 
-        {/* Right Sidebar Container - Fixed width when expanded */}
-        {!membersCollapsed && (
-          <div className="w-56 bg-slate-800 border-l border-slate-700">
-            <div className="h-12 border-b border-slate-700 flex items-center px-3">
-              <h3 className="text-white font-semibold text-sm">Online — {community.numMembers}</h3>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3">
-              <OnlineUsersList communityId={communityId} />
-            </div>
+        {/* Right Sidebar - Study Buddies (Collapsible) */}
+        <div className={`bg-slate-800 border-l border-slate-700 transition-all duration-300 ease-in-out ${membersCollapsed ? 'w-0 overflow-hidden opacity-0' : 'w-56 opacity-100'}`}>
+          <div className={`${isConnected ? 'h-24' : 'h-16'} bg-gradient-to-r from-indigo-600/20 to-purple-600/20 flex items-center px-3 transition-all duration-300`}>
+            <h3 className="text-white font-semibold text-sm">Study Buddies — {community.numMembers}</h3>
           </div>
-        )}
+          <div className="flex-1 overflow-y-auto p-3">
+            <OnlineUsersList communityId={communityId} />
+          </div>
+        </div>
       </div>
+
+      {/* Message Search Overlay */}
+      <MessageSearch
+        messages={messages}
+        onJumpToMessage={handleScrollToMessage}
+        isOpen={showSearch}
+        onClose={() => setShowSearch(false)}
+      />
     </div>
   );
 };

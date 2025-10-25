@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { VoiceProvider } from './context/VoiceContext.jsx';
+import { init } from 'emoji-mart';
+import data from '@emoji-mart/data';
 
 // Import Layouts and Components
 import AppLayout from './components/AppLayout.jsx';
@@ -47,6 +49,11 @@ function App() {
   useEffect(() => {
     localStorage.setItem("darkMode", JSON.stringify(darkMode));
   }, [darkMode]);
+
+  // Initialize emoji picker globally
+  useEffect(() => {
+    init({ data });
+  }, []);
   return (
     <div
   className={
@@ -120,7 +127,7 @@ function App() {
           </BrowserRouter>
         </ToastProvider>
       </VoiceProvider>
-    </AuthProvider> 
+    </AuthProvider>
     </div>
   );
 }

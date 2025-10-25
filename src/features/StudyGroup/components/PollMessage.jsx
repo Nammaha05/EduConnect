@@ -115,6 +115,10 @@ const PollMessage = ({ pollData, messageId, currentUserId, communityId }) => {
         {pollData.pollOptions?.map((option) => {
           const percentage = getVotePercentage(option.id);
           const selected = isSelected(option.id);
+<<<<<<< Updated upstream
+=======
+          const isWinning = hasEnded && percentage === Math.max(...pollData.pollOptions.map(opt => getVotePercentage(opt.id)));
+>>>>>>> Stashed changes
 
           return (
             <div
@@ -123,7 +127,13 @@ const PollMessage = ({ pollData, messageId, currentUserId, communityId }) => {
                 selected
                   ? 'bg-indigo-600/20 border-indigo-500'
                   : hasEnded
+<<<<<<< Updated upstream
                     ? 'bg-slate-600 border-slate-500'
+=======
+                    ? isWinning
+                      ? 'bg-gradient-to-r from-yellow-600/20 to-orange-600/20 border-yellow-500 shadow-lg shadow-yellow-500/50'
+                      : 'bg-slate-600 border-slate-500'
+>>>>>>> Stashed changes
                     : 'bg-slate-600 border-slate-500 hover:bg-slate-500'
               }`}
               onClick={() => !hasEnded && handleVote(option.id)}
@@ -133,14 +143,26 @@ const PollMessage = ({ pollData, messageId, currentUserId, communityId }) => {
 
               {/* Progress bar fill */}
               <div
+<<<<<<< Updated upstream
                 className="absolute inset-0 bg-indigo-600/30 rounded-lg transition-all duration-300"
+=======
+                className={`absolute inset-0 rounded-lg transition-all duration-300 ${
+                  isWinning && hasEnded ? 'bg-gradient-to-r from-yellow-500 to-orange-500' : 'bg-indigo-600/30'
+                }`}
+>>>>>>> Stashed changes
                 style={{ width: `${percentage}%` }}
               />
 
               {/* Content */}
               <div className="relative flex items-center justify-between">
+<<<<<<< Updated upstream
                 <span className={`font-medium ${selected ? 'text-indigo-200' : 'text-gray-200'}`}>
                   {option.text}
+=======
+                <span className={`font-medium ${selected ? 'text-indigo-200' : isWinning && hasEnded ? 'text-yellow-200' : 'text-gray-200'}`}>
+                  {option.text}
+                  {isWinning && hasEnded && <span className="ml-2 text-yellow-400">🏆</span>}
+>>>>>>> Stashed changes
                 </span>
                 <div className="flex items-center space-x-2">
                   {selected && (
@@ -148,7 +170,11 @@ const PollMessage = ({ pollData, messageId, currentUserId, communityId }) => {
                       <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                     </svg>
                   )}
+<<<<<<< Updated upstream
                   <span className="text-sm text-gray-400">
+=======
+                  <span className={`text-sm ${isWinning && hasEnded ? 'text-yellow-300 font-semibold' : 'text-gray-400'}`}>
+>>>>>>> Stashed changes
                     {votes[option.id] || 0} ({percentage}%)
                   </span>
                 </div>

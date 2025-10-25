@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useRef } from 'react';
 import Toast from '../components/Toast.jsx';
 
 const ToastContext = createContext();
@@ -13,12 +13,30 @@ export const useToast = () => {
 
 export const ToastProvider = ({ children }) => {
   const [toastConfig, setToastConfig] = useState(null);
+  const timeoutRef = useRef(null);
 
   const showToast = (config) => {
+    // Clear any existing timeout
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+
     setToastConfig(config);
+
+    // Auto-hide if duration is provided and no actions (buttons)
+    if (config.duration && !config.onConfirm && !config.onCancel) {
+      timeoutRef.current = setTimeout(() => {
+        hideToast();
+      }, config.duration);
+    }
   };
 
   const hideToast = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
     setToastConfig(null);
   };
 

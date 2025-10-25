@@ -32,9 +32,11 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                 </div>
 
                 {/* Right Sidebar - Fixed at right edge */}
-                <div className="hidden lg:block w-80 flex-shrink-0">
-                    {darkMode ? <RightSidebar />:<LRightSidebar/>}
-                </div>
+                {!isStudyGroupPage && (
+                    <div className="hidden lg:block w-80 flex-shrink-0">
+                        {darkMode ? <RightSidebar />:<LRightSidebar/>}
+                    </div>
+                )}
             </main>
 
             {/* Floating Voice Widget - Appears when connected to voice */}
