@@ -35,6 +35,8 @@ export default function HomePage() {
   // State for reporting
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [postToReport, setPostToReport] = useState(null);
+
+  const [sortBy, setSortBy] = useState("new");
   
   const observer = useRef();
 
@@ -52,6 +54,7 @@ export default function HomePage() {
       setLastCommunityPost(null);
       setLastTagPost(null);
       setHasMore(true);
+      if (observer.current) observer.current.disconnect();
 
       try {
         const userDocRef = doc(db, "users", currentUser.uid);
@@ -68,7 +71,13 @@ export default function HomePage() {
         let newPosts = [];
 
         if (joinedCommunities.length > 0) {
-          const commQuery = query(collection(db, "posts"), where("communityId", "in", joinedCommunities.slice(0, 10)), where("isDeleted", "==", false), orderBy("createdAt", "desc"), limit(POSTS_PER_PAGE));
+          const commQuery = query(
+            collection(db, "posts"),
+            where("communityId", "in", joinedCommunities.slice(0, 10)),
+            where("isDeleted", "==", false),
+            orderBy(sortBy === "top" ? "votes" : "createdAt", "desc"),
+            limit(POSTS_PER_PAGE)
+          );
           const commSnap = await getDocs(commQuery);
           newPosts.push(...commSnap.docs.map(d => ({ id: d.id, ...d.data() })));
           if (commSnap.docs.length > 0) {
@@ -77,7 +86,14 @@ export default function HomePage() {
         }
 
         if (selectedTags.length > 0) {
-          const tagQuery = query(collection(db, "posts"), where("tags", "array-contains-any", selectedTags.slice(0, 10)), where("isDeleted", "==", false), orderBy("createdAt", "desc"), limit(POSTS_PER_PAGE));
+          const tagQuery = query(
+            collection(db, "posts"),
+            where("tags", "array-contains-any", selectedTags.slice(0, 10)),
+            where("isDeleted", "==", false),
+            orderBy(sortBy === "top" ? "votes" : "createdAt", "desc"),
+            limit(POSTS_PER_PAGE)
+          );
+
           const tagSnap = await getDocs(tagQuery);
           newPosts.push(...tagSnap.docs.map(d => ({ id: d.id, ...d.data() })));
           if (tagSnap.docs.length > 0) {
@@ -100,7 +116,21 @@ export default function HomePage() {
         );
         
         const uniquePosts = postsWithNames.filter((post, index, self) => index === self.findIndex(p => p.id === post.id));
-        uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        //uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        // if (sortBy === "new") {
+        //   uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        // } else if (sortBy === "top") {
+        //   uniquePosts.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+        // } 
+        if (sortBy === "best") {
+          uniquePosts.sort((a, b) => {
+            const scoreA = (a.votes || 0) * 0.7 + (a.commentsCount || 0) * 0.3;
+            const scoreB = (b.votes || 0) * 0.7 + (b.commentsCount || 0) * 0.3;
+            return scoreB - scoreA;
+          });
+        }
+
+
         setPosts(uniquePosts);
 
       } catch (err) {
@@ -111,7 +141,7 @@ export default function HomePage() {
     };
 
     fetchInitialPosts();
-  }, [currentUser]);
+  }, [currentUser, sortBy]);
 
   // This function loads subsequent pages of posts for infinite scroll
   const loadMorePosts = useCallback(async () => {
@@ -135,14 +165,28 @@ export default function HomePage() {
       let newLastTagPost = lastTagPost;
 
       if (joinedCommunities.length > 0 && lastCommunityPost) {
-          const commQuery = query(collection(db, "posts"), where("communityId", "in", joinedCommunities.slice(0, 10)), where("isDeleted", "==", false), orderBy("createdAt", "desc"), limit(POSTS_PER_PAGE), startAfter(lastCommunityPost));
+          const commQuery = query(
+            collection(db, "posts"),
+            where("communityId", "in", joinedCommunities.slice(0, 10)),
+            where("isDeleted", "==", false),
+            orderBy(sortBy === "top" ? "votes" : "createdAt", "desc"),
+            limit(POSTS_PER_PAGE),
+            startAfter(lastCommunityPost)
+          );
           const commSnap = await getDocs(commQuery);
           newPosts.push(...commSnap.docs.map(d => ({ id: d.id, ...d.data() })));
           if (commSnap.docs.length > 0) newLastCommPost = commSnap.docs[commSnap.docs.length - 1];
       }
 
       if (selectedTags.length > 0 && lastTagPost) {
-          const tagQuery = query(collection(db, "posts"), where("tags", "array-contains-any", selectedTags.slice(0, 10)), where("isDeleted", "==", false), orderBy("createdAt", "desc"), limit(POSTS_PER_PAGE), startAfter(lastTagPost));
+          const tagQuery = query(
+            collection(db, "posts"),
+            where("tags", "array-contains-any", selectedTags.slice(0, 10)),
+            where("isDeleted", "==", false),
+            orderBy(sortBy === "top" ? "votes" : "createdAt", "desc"),
+            limit(POSTS_PER_PAGE),
+            startAfter(lastTagPost)
+          );
           const tagSnap = await getDocs(tagQuery);
           newPosts.push(...tagSnap.docs.map(d => ({ id: d.id, ...d.data() })));
           if (tagSnap.docs.length > 0) newLastTagPost = tagSnap.docs[tagSnap.docs.length - 1];
@@ -163,13 +207,90 @@ export default function HomePage() {
           return post;
         })
       );
+
+      // if (sortBy === "new") {
+      //     newPosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+      //     } else if (sortBy === "top") {
+      //       //uniquePosts.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+      //         const topQuery = query(
+      //           collection(db, "posts"),
+      //           where("isDeleted", "==", false),
+      //           orderBy("votes", "desc"),
+      //           limit(POSTS_PER_PAGE)
+      //         );
+      //         const topSnap = await getDocs(topQuery);
+      //         newPosts.push(...topSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+      //     } else if (sortBy === "best") {
+      //       // Mix of recency + engagement
+      //       uniquePosts.sort((a, b) => {
+      //         const scoreA = (a.votes || 0) * 0.7 + (a.commentsCount || 0) * 0.3;
+      //         const scoreB = (b.votes || 0) * 0.7 + (b.commentsCount || 0) * 0.3;
+      //         return scoreB - scoreA;
+      //       });
+      //     }
+      // Add this before setPosts:
+      // if (sortBy === "top") {
+      //   // Sort newPosts or prevPosts by votes, don’t query Firestore again
+      //   newPosts.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+      // } else if (sortBy === "best") {
+      //   newPosts.sort((a, b) => {
+      //     const scoreA = (a.votes || 0) * 0.7 + (a.commentsCount || 0) * 0.3;
+      //     const scoreB = (b.votes || 0) * 0.7 + (b.commentsCount || 0) * 0.3;
+      //     return scoreB - scoreA;
+      //   });
+      // } else if (sortBy === "new") {
+      //   newPosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+      // }
       
+      // setPosts(prevPosts => {
+      //     const allPosts = [...prevPosts, ...postsWithNames];
+      //     const uniquePosts = allPosts.filter((post, index, self) => index === self.findIndex(p => p.id === post.id));
+      //     //uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+      //     // if (sortBy === "new") {
+      //     //   uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+      //     // } else if (sortBy === "top") {
+      //     //   uniquePosts.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+      //     // } else if (sortBy === "best") {
+      //     //   // Mix of recency + engagement
+      //     //   uniquePosts.sort((a, b) => {
+      //     //     const scoreA = (a.votes || 0) * 0.7 + (a.commentsCount || 0) * 0.3;
+      //     //     const scoreB = (b.votes || 0) * 0.7 + (b.commentsCount || 0) * 0.3;
+      //     //     return scoreB - scoreA;
+      //     //   });
+      //     // }
+      //     return uniquePosts;
+      // });
       setPosts(prevPosts => {
-          const allPosts = [...prevPosts, ...postsWithNames];
-          const uniquePosts = allPosts.filter((post, index, self) => index === self.findIndex(p => p.id === post.id));
-          uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-          return uniquePosts;
+        // combine and dedupe based on id (preserve latest occurrence)
+        const combined = [...prevPosts, ...postsWithNames];
+        const seen = new Map();
+        // keep the later post in the combined array (so new posts override duplicate older ones)
+        for (const p of combined) {
+          seen.set(p.id, p);
+        }
+        const uniquePosts = Array.from(seen.values());
+
+        // ensure createdAt exists and is a Firestore Timestamp (defensive)
+        uniquePosts.forEach(p => {
+          if (!p.createdAt) p.createdAt = { toMillis: () => 0 };
+        });
+
+        // final sorting on the entire merged list
+        if (sortBy === "new") {
+          uniquePosts.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+        } else if (sortBy === "top") {
+          uniquePosts.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+        } else if (sortBy === "best") {
+          uniquePosts.sort((a, b) => {
+            const scoreA = (a.votes || 0) * 0.7 + (a.commentsCount || 0) * 0.3;
+            const scoreB = (b.votes || 0) * 0.7 + (b.commentsCount || 0) * 0.3;
+            return scoreB - scoreA;
+          });
+        }
+
+        return uniquePosts;
       });
+
       
       setLastCommunityPost(newLastCommPost);
       setLastTagPost(newLastTagPost);
@@ -240,6 +361,18 @@ export default function HomePage() {
 
   return (
     <div>
+      <div className="flex justify-end px-6 py-3">
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="bg-gray-800 text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+        >
+          <option value="best">Best</option>
+          <option value="top">Top</option>
+          <option value="new">New</option>
+        </select>
+      </div>
+
       <MainFeed 
         posts={posts} 
         loading={loading} // Pass loading state to MainFeed
