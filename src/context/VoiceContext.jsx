@@ -39,22 +39,9 @@ export const VoiceProvider = ({ children }) => {
     }
   }, []);
 
-<<<<<<< Updated upstream
-  // Initialize WebRTC peer connection
-  const createPeerConnection = useCallback(async (targetUserId) => {
-    if (!currentUser?.uid) return null;
-
-    const pc = new RTCPeerConnection({
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-      ]
-    });
-=======
   const createPeerConnection = useCallback(
     async (targetUserId) => {
       if (!currentUser?.uid) return null;
->>>>>>> Stashed changes
 
       const pc = new RTCPeerConnection({
         iceServers: [
@@ -70,12 +57,6 @@ export const VoiceProvider = ({ children }) => {
         localStreamRef.current.getTracks().forEach((track) => pc.addTrack(track, localStreamRef.current));
       }
 
-<<<<<<< Updated upstream
-    // Handle ICE candidates
-    pc.onicecandidate = async (event) => {
-      if (event.candidate && activeChannel && currentUser?.uid) {
-        try {
-=======
       pc.ontrack = (event) => {
         const remoteStream = event.streams[0];
         remoteStreamsRef.current.set(targetUserId, remoteStream);
@@ -103,7 +84,6 @@ export const VoiceProvider = ({ children }) => {
 
       pc.onicecandidate = async (event) => {
         if (event.candidate && activeChannel) {
->>>>>>> Stashed changes
           await addDoc(collection(db, 'communities', activeChannel.communityId, 'voiceCandidates'), {
             candidate: event.candidate.toJSON(),
             fromUserId: currentUser.uid,
@@ -111,85 +91,6 @@ export const VoiceProvider = ({ children }) => {
             timestamp: new Date(),
           });
         }
-<<<<<<< Updated upstream
-      }
-    };
-
-    return pc;
-  }, [activeChannel, currentUser?.uid]);
-
-  // Initialize speaking detection
-  const initializeSpeakingDetection = useCallback(async () => {
-    if (!localStreamRef.current || !currentUser?.uid) return;
-
-    try {
-      // Create AudioContext if it doesn't exist
-      if (!audioContextRef.current) {
-        audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
-      }
-
-      // Resume AudioContext if it's suspended (required by Chrome)
-      if (audioContextRef.current.state === 'suspended') {
-        await audioContextRef.current.resume();
-      }
-
-      analyserRef.current = audioContextRef.current.createAnalyser();
-      const microphone = audioContextRef.current.createMediaStreamSource(localStreamRef.current);
-
-      analyserRef.current.fftSize = 256;
-      analyserRef.current.smoothingTimeConstant = 0.8;
-      microphone.connect(analyserRef.current);
-
-      const bufferLength = analyserRef.current.frequencyBinCount;
-      const dataArray = new Uint8Array(bufferLength);
-
-      const checkSpeaking = () => {
-        if (!analyserRef.current || isMuted || !currentUser?.uid) return;
-
-        analyserRef.current.getByteFrequencyData(dataArray);
-
-        // Calculate average volume
-        let sum = 0;
-        for (let i = 0; i < bufferLength; i++) {
-          sum += dataArray[i];
-        }
-        const average = sum / bufferLength;
-
-        // Speaking threshold (adjust as needed)
-        const speakingThreshold = 15;
-
-        if (average > speakingThreshold) {
-          setSpeakingUsers(prev => new Set([...prev, currentUser.uid]));
-
-          // Clear previous timeout
-          if (speakingTimeoutRef.current) {
-            clearTimeout(speakingTimeoutRef.current);
-          }
-
-          // Stop speaking indicator after 500ms of silence
-          speakingTimeoutRef.current = setTimeout(() => {
-            setSpeakingUsers(prev => {
-              const newSet = new Set(prev);
-              newSet.delete(currentUser.uid);
-              return newSet;
-            });
-          }, 500);
-        }
-
-        requestAnimationFrame(checkSpeaking);
-      };
-
-      checkSpeaking();
-    } catch (error) {
-      console.error('Error initializing speaking detection:', error);
-    }
-  }, [currentUser?.uid, isMuted]);
-
-  // Create WebRTC offer
-  const createOffer = useCallback(async (targetUserId, communityId) => {
-    if (!currentUser?.uid) return;
-
-=======
       };
 
       // Clean up when connection state changes
@@ -233,7 +134,6 @@ export const VoiceProvider = ({ children }) => {
 
   const initializeSpeakingDetection = useCallback(async () => {
     if (!localStreamRef.current) return;
->>>>>>> Stashed changes
     try {
       if (!audioContextRef.current)
         audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
@@ -279,12 +179,7 @@ export const VoiceProvider = ({ children }) => {
   const createOffer = useCallback(
     async (targetUserId, communityId) => {
       const pc = await createPeerConnection(targetUserId);
-<<<<<<< Updated upstream
-      if (!pc) return; // If createPeerConnection returned null
-
-=======
       if (!pc) return;
->>>>>>> Stashed changes
       peerConnectionsRef.current.set(targetUserId, pc);
 
       const offer = await pc.createOffer();
@@ -296,34 +191,9 @@ export const VoiceProvider = ({ children }) => {
         toUserId: targetUserId,
         timestamp: new Date(),
       });
-<<<<<<< Updated upstream
-    } catch (error) {
-      console.error('Error creating offer:', error);
-    }
-  }, [createPeerConnection, currentUser?.uid]);
-
-  // Connect to existing participants
-  const connectToExistingParticipants = useCallback(async (communityId) => {
-    if (!currentUser?.uid) return;
-
-    try {
-      const participantsSnapshot = await getDocs(collection(db, 'communities', communityId, 'voiceParticipants'));
-      const existingParticipants = participantsSnapshot.docs
-        .map(doc => doc.data())
-        .filter(p => p.userId !== currentUser.uid);
-
-      for (const participant of existingParticipants) {
-        await createOffer(participant.userId, communityId);
-      }
-    } catch (error) {
-      console.error('Error connecting to existing participants:', error);
-    }
-  }, [currentUser?.uid, createOffer]);
-=======
     },
     [createPeerConnection, currentUser?.uid]
   );
->>>>>>> Stashed changes
 
   const connectToExistingParticipants = useCallback(
     async (communityId) => {
@@ -384,21 +254,6 @@ export const VoiceProvider = ({ children }) => {
       localStreamRef.current = null;
     }
 
-<<<<<<< Updated upstream
-    // Remove from participants
-    if (activeChannel && currentUser?.uid) {
-      try {
-        const participantsSnapshot = await getDocs(
-          query(collection(db, 'communities', activeChannel.communityId, 'voiceParticipants'),
-          where('userId', '==', currentUser.uid))
-        );
-        participantsSnapshot.docs.forEach(async (doc) => {
-          await deleteDoc(doc.ref);
-        });
-      } catch (error) {
-        console.error('Error leaving voice channel:', error);
-      }
-=======
     if (activeChannel && currentUser) {
       const snaps = await getDocs(
         query(collection(db, 'communities', activeChannel.communityId, 'voiceParticipants'), where('userId', '==', currentUser.uid))
@@ -422,20 +277,15 @@ export const VoiceProvider = ({ children }) => {
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
       try { await audioContextRef.current.close(); } catch (e) {}
       audioContextRef.current = null;
->>>>>>> Stashed changes
     }
 
     setActiveChannel(null);
     setIsConnected(false);
     setIsMuted(false);
     setSpeakingUsers(new Set());
-<<<<<<< Updated upstream
-  }, [activeChannel, currentUser?.uid]);
-=======
     setRemoteSpeakingUsers(new Set());
     setLocalSpeakingUsers(new Set());
   }, [activeChannel, currentUser]);
->>>>>>> Stashed changes
 
   const toggleMute = useCallback(() => {
     if (localStreamRef.current) {
@@ -447,22 +297,10 @@ export const VoiceProvider = ({ children }) => {
     }
   }, [isMuted]);
 
-<<<<<<< Updated upstream
-  // Handle incoming offer
-  const handleOffer = useCallback(async (offerData, offerId, communityId) => {
-    if (!currentUser?.uid) return;
-
-    try {
-      const pc = await createPeerConnection(offerData.fromUserId);
-      if (!pc) return;
-
-      peerConnectionsRef.current.set(offerData.fromUserId, pc);
-=======
   const showVoiceNotification = useCallback((user, action) => {
     const id = Date.now() + Math.random();
     setVoiceNotifications(prev => [...prev, { id, user, action }]);
   }, []);
->>>>>>> Stashed changes
 
   const dismissVoiceNotification = useCallback((id) => {
     setVoiceNotifications(prev => prev.filter(notification => notification.id !== id));
@@ -490,16 +328,9 @@ export const VoiceProvider = ({ children }) => {
         toUserId: data.fromUserId,
         timestamp: new Date(),
       });
-<<<<<<< Updated upstream
-    } catch (error) {
-      console.error('Error handling offer:', error);
-    }
-  }, [createPeerConnection, currentUser?.uid]);
-=======
     },
     [createPeerConnection, currentUser?.uid]
   );
->>>>>>> Stashed changes
 
   const handleAnswer = useCallback(async (data) => {
     const pc = peerConnectionsRef.current.get(data.fromUserId);
@@ -581,11 +412,7 @@ export const VoiceProvider = ({ children }) => {
       unsubCandidates();
       unsubSpeaking();
     };
-<<<<<<< Updated upstream
-  }, [activeChannel, isConnected, getUserData, currentUser?.uid]);
-=======
   }, [activeChannel, isConnected, currentUser, handleOffer, handleAnswer, handleIceCandidate]);
->>>>>>> Stashed changes
 
   // Merge local and remote speaking users
   useEffect(() => {
@@ -618,56 +445,8 @@ export const VoiceProvider = ({ children }) => {
       if (user.userId !== currentUser.uid) showVoiceNotification(user, 'left');
     });
 
-<<<<<<< Updated upstream
-    const unsubscribe = onSnapshot(
-      query(collection(db, 'communities', activeChannel.communityId, 'voiceCandidates'),
-      where('toUserId', '==', currentUser.uid)),
-      async (snapshot) => {
-        for (const docSnap of snapshot.docs) {
-          const candidateData = docSnap.data();
-          await handleIceCandidate(candidateData);
-          await deleteDoc(docSnap.ref);
-        }
-      }
-    );
-
-    return () => unsubscribe();
-  }, [activeChannel, isConnected, currentUser, handleIceCandidate]);
-
-  // Cleanup when leaving voice channel
-  useEffect(() => {
-    if (!isConnected) {
-      // Clear speaking detection
-      if (speakingTimeoutRef.current) {
-        clearTimeout(speakingTimeoutRef.current);
-        speakingTimeoutRef.current = null;
-      }
-
-      // Close AudioContext when not connected
-      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close().catch(console.warn);
-        audioContextRef.current = null;
-        analyserRef.current = null;
-      }
-    }
-  }, [isConnected]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      leaveVoiceChannel();
-      if (speakingTimeoutRef.current) {
-        clearTimeout(speakingTimeoutRef.current);
-      }
-      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close().catch(console.warn);
-      }
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-=======
     setPreviousParticipants(participants);
   }, [participants, isConnected, currentUser, showVoiceNotification, previousParticipants]);
->>>>>>> Stashed changes
 
   const value = {
     activeChannel,

@@ -37,7 +37,6 @@ const StudyGroupPage = () => {
   const [showSearch, setShowSearch] = useState(false);
   const typingTimeoutRef = useRef(null);
 
-
   // Check membership and fetch community data
   useEffect(() => {
     const checkAccess = async () => {
@@ -119,22 +118,18 @@ const StudyGroupPage = () => {
     return () => unsubscribe();
   }, [communityId, isJoined, currentUser.uid]);
 
-  // Real-time pinned messages listener
+  // Real-time pinned messages listener (client-side filtering to avoid compound query issues)
   useEffect(() => {
     if (!isJoined || !communityId) return;
 
-    const pinnedMessagesRef = collection(db, 'communities', communityId, 'studyGroupMessages');
-    const pinnedQuery = query(
-      pinnedMessagesRef,
-      where('isPinned', '==', true),
-      orderBy('pinnedAt', 'desc')
-    );
+    const messagesRef = collection(db, 'communities', communityId, 'studyGroupMessages');
 
-    const unsubscribe = onSnapshot(pinnedQuery, (snapshot) => {
-      const pinned = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
+    const unsubscribe = onSnapshot(messagesRef, (snapshot) => {
+      const pinned = snapshot.docs
+        .map(doc => ({ id: doc.id, ...doc.data() }))
+        .filter(msg => msg.isPinned === true)
+        .sort((a, b) => (b.pinnedAt?.toDate?.() || 0) - (a.pinnedAt?.toDate?.() || 0));
+
       setPinnedMessages(pinned);
     });
 
@@ -158,8 +153,6 @@ const StudyGroupPage = () => {
 
     return () => unsubscribe();
   }, [communityId, isJoined]);
-
-
 
   const handleSendMessage = async (input) => {
     if (!input || !currentUser || !communityId) return;
@@ -408,7 +401,8 @@ const StudyGroupPage = () => {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <h2 className="text-xl font-bold text-gray-200 mb-2">Access Denied</h2>
-        <p className="text-gray-400">You must be a member of this community to join the study group.</p>
+          <p className="text-gray-400">You must be a member of this community to join the study group.</p>
+        </div>
       </div>
     );
   }
@@ -416,8 +410,6 @@ const StudyGroupPage = () => {
   return (
     <div className="w-full h-[calc(100vh-8rem)] bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 shadow-2xl relative">
       <div className="flex h-full">
-        {/* Community Sidebar - Removed for cleaner UI */}
-
         {/* Main Chat Area */}
         <div className="flex-1 flex flex-col bg-slate-900">
           {/* Unified Full-Width Header */}
@@ -433,7 +425,6 @@ const StudyGroupPage = () => {
             {/* Voice Controls - Center */}
             <div className="flex-1 flex justify-center">
               {isConnected ? (
-                /* Connected: Simple Voice UI */
                 <div className="flex items-center space-x-4">
                   {/* Voice Participants - Simple Horizontal Row */}
                   <div className="flex items-center space-x-2">
@@ -459,7 +450,6 @@ const StudyGroupPage = () => {
                               e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(participant.username)}&background=6366f1&color=fff&size=32`;
                             }}
                           />
-                          {/* Mute Indicator */}
                           {isMuted && (
                             <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
                               <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
@@ -467,7 +457,6 @@ const StudyGroupPage = () => {
                               </svg>
                             </div>
                           )}
-                          {/* Speaking Indicator */}
                           {isSpeaking && (
                             <div className="absolute inset-0 rounded-full border-2 border-green-400 animate-pulse"></div>
                           )}
@@ -515,7 +504,6 @@ const StudyGroupPage = () => {
                   </div>
                 </div>
               ) : (
-                /* Not Connected: Preview Mode */
                 <div className="flex items-center space-x-3">
                   <button
                     onClick={() => joinVoiceChannel(communityId, community?.communityName)}
@@ -528,7 +516,6 @@ const StudyGroupPage = () => {
                     <span>Join Voice</span>
                   </button>
 
-                  {/* Preview Avatars */}
                   {participants.length > 0 && (
                     <div className="flex items-center space-x-1">
                       {participants.slice(0, 3).map((participant) => (
@@ -560,7 +547,6 @@ const StudyGroupPage = () => {
 
             {/* Chat Controls - Right Side */}
             <div className="flex items-center space-x-3">
-              {/* Unread Messages Counter */}
               {(() => {
                 const unreadCount = messages.length > 0 && lastReadMessageId
                   ? messages.filter(msg => msg.id > lastReadMessageId && msg.authorId !== currentUser.uid).length
@@ -576,7 +562,6 @@ const StudyGroupPage = () => {
                 {community.numMembers} members
               </div>
 
-              {/* Pin Dropdown Button */}
               {pinnedMessages.length > 0 && (
                 <div className="relative">
                   <button
@@ -594,7 +579,6 @@ const StudyGroupPage = () => {
                     )}
                   </button>
 
-                  {/* Pin Dropdown */}
                   {showPinDropdown && (
                     <div className="absolute right-0 top-full mt-1 w-80 bg-slate-800 border border-slate-600 rounded-lg shadow-xl z-50 max-h-96 overflow-y-auto">
                       <div className="p-3 border-b border-slate-600">
@@ -603,7 +587,6 @@ const StudyGroupPage = () => {
                       </div>
                       <div className="max-h-80 overflow-y-auto">
                         {pinnedMessages.map((message) => {
-                          const userProfile = {}; // We could fetch this, but for now just use message data
                           const displayName = message.username || 'Anonymous';
 
                           return (
@@ -611,7 +594,6 @@ const StudyGroupPage = () => {
                               key={message.id}
                               className="p-3 border-b border-slate-700/50 hover:bg-slate-700/50 cursor-pointer transition-colors"
                               onClick={() => {
-                                // Find and scroll to the message
                                 const messageElement = document.getElementById(`message-${message.id}`);
                                 if (messageElement) {
                                   messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -660,7 +642,6 @@ const StudyGroupPage = () => {
                 </div>
               )}
 
-              {/* Search Button */}
               <button
                 onClick={() => setShowSearch(true)}
                 className="text-slate-400 hover:text-white p-1.5 rounded hover:bg-slate-700/50 transition-colors"

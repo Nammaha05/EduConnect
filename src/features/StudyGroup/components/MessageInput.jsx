@@ -1,52 +1,26 @@
 import React, { useState, useRef } from 'react';
-<<<<<<< Updated upstream
-import { Send, Image, BarChart3, Smile } from 'lucide-react';
-import { uploadFile, validateFile, getFileType } from '../../../utils/uploadFile';
-import { useToast } from '../../../context/ToastContext';
-import data from '@emoji-mart/data';
-import { init } from 'emoji-mart';
-import Picker from '@emoji-mart/react';
-=======
 import { Send, Image, BarChart3, Smile, Mic, MicOff } from 'lucide-react';
 import data from '@emoji-mart/data';
 import Picker from '@emoji-mart/react';
 import { uploadToCloudinary } from '../../../utils/uploadFile';
->>>>>>> Stashed changes
 
 const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart, onTypingStop }) => {
   const [message, setMessage] = useState('');
-<<<<<<< Updated upstream
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [showPollModal, setShowPollModal] = useState(false);
-=======
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showPollModal, setShowPollModal] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
->>>>>>> Stashed changes
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['', '']);
   const [pollMultiple, setPollMultiple] = useState(false);
   const [pollEndsAt, setPollEndsAt] = useState('');
-<<<<<<< Updated upstream
-  const fileInputRef = useRef(null);
-  const { showToast } = useToast();
-
-  // Initialize emoji picker
-  React.useEffect(() => {
-    init({ data });
-  }, []);
-=======
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  const [shouldUploadRecording, setShouldUploadRecording] = useState(false);
   const fileInputRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const recordingIntervalRef = useRef(null);
->>>>>>> Stashed changes
+  const recordingStartTimeRef = useRef(null);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -63,15 +37,6 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
     }
   };
 
-<<<<<<< Updated upstream
-  const handleFileSelect = async (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const validationError = validateFile(file);
-    if (validationError) {
-      console.error('File validation error:', validationError);
-=======
   const handleEmojiSelect = (emoji) => {
     setMessage(prev => prev + emoji.native);
     setShowEmojiPicker(false);
@@ -85,7 +50,6 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
     const maxSize = 10 * 1024 * 1024; // 10MB
     if (file.size > maxSize) {
       alert('File size must be less than 10MB');
->>>>>>> Stashed changes
       return;
     }
 
@@ -93,30 +57,6 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
     setUploadProgress(0);
 
     try {
-<<<<<<< Updated upstream
-      const result = await uploadFile(file, 'edu_connect_chat', (progress) => {
-        setUploadProgress(progress);
-      });
-
-      const fileType = getFileType(file.type);
-      const messageData = {
-        type: 'media',
-        mediaUrl: result.url,
-        mediaName: file.name,
-        mediaSize: result.size,
-        mediaType: fileType,
-        caption: message.trim() || null
-      };
-
-      onSendMessage(messageData);
-      setMessage('');
-    } catch (error) {
-      console.error('Upload error:', error);
-    } finally {
-      setIsUploading(false);
-      setUploadProgress(0);
-      // Reset file input
-=======
       // Upload to Cloudinary with progress tracking
       const uploadResult = await uploadToCloudinary(file, {}, (progress) => {
         setUploadProgress(progress);
@@ -144,55 +84,22 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
     } finally {
       setIsUploading(false);
       // Clear the file input
->>>>>>> Stashed changes
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
     }
   };
 
-<<<<<<< Updated upstream
-  const handleEmojiSelect = (emoji) => {
-    setMessage(prev => prev + emoji.native);
-    setShowEmojiPicker(false);
-  };
-
-  const handlePollSubmit = (e) => {
-    e.preventDefault();
-
-    if (!pollQuestion.trim()) {
-      console.error('Poll validation error: Please enter a poll question');
-      return;
-    }
-
-    const validOptions = pollOptions.filter(opt => opt.trim());
-    if (validOptions.length < 2) {
-      console.error('Poll validation error: Please provide at least 2 options');
-=======
   const handlePollSubmit = async (e) => {
     e.preventDefault();
 
     if (!pollQuestion.trim() || pollOptions.filter(opt => opt.trim()).length < 2) {
->>>>>>> Stashed changes
       return;
     }
 
     const pollData = {
       type: 'poll',
       pollQuestion: pollQuestion.trim(),
-<<<<<<< Updated upstream
-      pollOptions: validOptions.map((text, index) => ({
-        id: `option_${index}`,
-        text: text.trim()
-      })),
-      pollMultiple,
-      pollEndsAt: pollEndsAt ? new Date(pollEndsAt) : null
-    };
-
-    onSendMessage(pollData);
-
-    // Reset poll form
-=======
       pollOptions: pollOptions.filter(opt => opt.trim()).map((text, index) => ({
         id: `option_${index}`,
         text: text.trim()
@@ -204,7 +111,6 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
     onSendMessage(JSON.stringify(pollData));
 
     // Reset form
->>>>>>> Stashed changes
     setPollQuestion('');
     setPollOptions(['', '']);
     setPollMultiple(false);
@@ -212,23 +118,6 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
     setShowPollModal(false);
   };
 
-<<<<<<< Updated upstream
-  const addPollOption = () => {
-    if (pollOptions.length < 6) {
-      setPollOptions([...pollOptions, '']);
-    }
-  };
-
-  const updatePollOption = (index, value) => {
-    const newOptions = [...pollOptions];
-    newOptions[index] = value;
-    setPollOptions(newOptions);
-  };
-
-  const removePollOption = (index) => {
-    if (pollOptions.length > 2) {
-      setPollOptions(pollOptions.filter((_, i) => i !== index));
-=======
   const updatePollOption = (index, value) => {
     setPollOptions(prev => prev.map((opt, i) => i === index ? value : opt));
   };
@@ -255,23 +144,23 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
       };
 
       mediaRecorder.onstop = async () => {
-        // Only upload if we should upload (i.e., not cancelled)
-        if (shouldUploadRecording) {
-          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
-          await handleVoiceUpload(audioBlob);
-        }
+        // Calculate duration from start time
+        const duration = recordingStartTimeRef.current
+          ? Math.floor((Date.now() - recordingStartTimeRef.current) / 1000)
+          : 0;
 
-        // Reset the flag
-        setShouldUploadRecording(false);
+        // Create blob and upload
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
+        await handleVoiceUpload(audioBlob, duration);
 
         // Stop all tracks to release microphone
         stream.getTracks().forEach(track => track.stop());
       };
 
       mediaRecorder.start();
+      recordingStartTimeRef.current = Date.now();
       setIsRecording(true);
       setRecordingDuration(0);
-      setShouldUploadRecording(false); // Reset flag when starting
 
       // Start duration counter
       recordingIntervalRef.current = setInterval(() => {
@@ -286,7 +175,6 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
 
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
-      setShouldUploadRecording(true); // Set flag to upload when stopping normally
       mediaRecorderRef.current.stop();
       setIsRecording(false);
 
@@ -297,7 +185,7 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
     }
   };
 
-  const handleVoiceUpload = async (audioBlob) => {
+  const handleVoiceUpload = async (audioBlob, duration) => {
     if (audioBlob.size === 0) return;
 
     setIsUploading(true);
@@ -320,7 +208,7 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
         fileType: 'audio/wav',
         fileUrl: uploadResult.url,
         publicId: uploadResult.publicId,
-        duration: recordingDuration
+        duration: duration
       };
 
       onSendMessage(JSON.stringify(voiceMessage));
@@ -336,14 +224,11 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
       alert(`Voice upload failed: ${error.message}`);
     } finally {
       setIsUploading(false);
->>>>>>> Stashed changes
     }
   };
 
   return (
     <div className="space-y-3">
-<<<<<<< Updated upstream
-=======
       {/* Reply Context */}
       {replyingTo && (
         <div className="bg-purple-900/20 border border-purple-600/30 rounded-lg p-3 flex items-start space-x-3">
@@ -372,17 +257,12 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
         </div>
       )}
 
->>>>>>> Stashed changes
       {/* Attachment buttons */}
       <div className="flex items-center space-x-2">
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-<<<<<<< Updated upstream
-          disabled={isUploading}
-=======
           disabled={isUploading || isRecording}
->>>>>>> Stashed changes
           className="p-2 text-gray-400 hover:text-gray-200 hover:bg-slate-600 rounded-lg transition-colors disabled:opacity-50"
           title="Upload image or PDF"
         >
@@ -392,12 +272,8 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
         <button
           type="button"
           onClick={() => setShowPollModal(true)}
-<<<<<<< Updated upstream
-          className="p-2 text-gray-400 hover:text-gray-200 hover:bg-slate-600 rounded-lg transition-colors"
-=======
           disabled={isRecording}
           className="p-2 text-gray-400 hover:text-gray-200 hover:bg-slate-600 rounded-lg transition-colors disabled:opacity-50"
->>>>>>> Stashed changes
           title="Create poll"
         >
           <BarChart3 size={18} />
@@ -406,20 +282,12 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
         <button
           type="button"
           onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-<<<<<<< Updated upstream
-          className="p-2 text-gray-400 hover:text-gray-200 hover:bg-slate-600 rounded-lg transition-colors"
-=======
           disabled={isRecording}
           className="p-2 text-gray-400 hover:text-gray-200 hover:bg-slate-600 rounded-lg transition-colors disabled:opacity-50"
->>>>>>> Stashed changes
           title="Add emoji"
         >
           <Smile size={18} />
         </button>
-<<<<<<< Updated upstream
-      </div>
-
-=======
 
         {/* Voice Recording Button */}
         <button
@@ -482,21 +350,16 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
         </div>
       )}
 
->>>>>>> Stashed changes
       {/* Message input form */}
       <form onSubmit={handleSubmit} className="flex items-center space-x-4">
         <div className="flex-1 relative">
           <textarea
             value={message}
-<<<<<<< Updated upstream
-            onChange={(e) => setMessage(e.target.value)}
-=======
             onChange={(e) => {
               setMessage(e.target.value);
               // Trigger typing start when user types
               if (onTypingStart) onTypingStart();
             }}
->>>>>>> Stashed changes
             onKeyPress={handleKeyPress}
             placeholder="Type a message..."
             className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none min-h-[44px] max-h-32"
@@ -506,13 +369,10 @@ const MessageInput = ({ onSendMessage, replyingTo, onCancelReply, onTypingStart,
               e.target.style.height = 'auto';
               e.target.style.height = Math.min(e.target.scrollHeight, 128) + 'px';
             }}
-<<<<<<< Updated upstream
-=======
             onBlur={() => {
               // Stop typing when user leaves the input
               if (onTypingStop) onTypingStop();
             }}
->>>>>>> Stashed changes
           />
 
           {/* Upload progress bar */}
