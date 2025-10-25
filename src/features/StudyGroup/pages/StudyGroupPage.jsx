@@ -408,7 +408,7 @@ const StudyGroupPage = () => {
   }
 
   return (
-    <div className="w-full h-[calc(100vh-8rem)] bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 shadow-2xl relative">
+    <div className="w-full h-[calc(100vh-6rem)] bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 shadow-2xl relative">
       <div className="flex h-full">
         {/* Main Chat Area */}
         <div className="flex-1 flex flex-col bg-slate-900">
