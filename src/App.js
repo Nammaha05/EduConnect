@@ -14,6 +14,7 @@ import LightGradientBg from "./components/LightGradientBg.jsx";
 
 // Import Pages (All pages from both versions are included)
 import WelcomePage from './pages/WelcomePage.jsx';
+import CommunitiesExplorePage from './pages/CommunitiesExplorePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import ProfileSetupPage from './pages/ProfileSetupPage.jsx';
@@ -76,6 +77,7 @@ function App() {
                 <Routes>
                   {/* Public routes */}
                   <Route path="/" element={<WelcomePage />} />
+                  <Route path="/explore-communities" element={<CommunitiesExplorePage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
                   <Route path="/profile-setup" element={<ProfileSetupPage />} />

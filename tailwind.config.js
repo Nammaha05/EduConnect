@@ -20,6 +20,12 @@ module.exports = {
           '0%, 100%': { backgroundPosition: '0% 50%' },
           '50%': { backgroundPosition: '100% 50%' },
         },
+
+        // Scroll animation for InfiniteMovingCards
+        'scroll': {
+          '0%': { transform: 'translateX(0)' },
+          '100%': { transform: 'translateX(-100%)' },
+        },
       },
       animation: {
         // Existing toast animation
@@ -27,6 +33,9 @@ module.exports = {
 
         // 🌈 New gradient animation
         'gradient-x': 'gradient-x 8s ease infinite',
+
+        // Scroll animation
+        'scroll': 'scroll var(--animation-duration) var(--animation-direction) linear infinite',
       },
     },
   },
