@@ -10,7 +10,7 @@ export const ALL_PERMISSIONS = [
     { id: 'canReviewComments', label: 'Review Reported Comments' },
     { id: 'canAssignModerator', label: 'Assign/Edit Moderators' },
     { id: 'canRemoveMember', label: 'Remove Members' },
-    { id: 'canBanMember', label: 'Ban Members' },
+   // { id: 'canBanMember', label: 'Ban Members' },
   //  { id: 'canEditCommunity', label: 'Edit Community Details' }, // Added this common permission
 ];
 

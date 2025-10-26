@@ -29,7 +29,7 @@ import CommentSection from "../components/CommentSection";
 import SkeletonPostPage from "../components/SkeletonPostPage";
 import ReportModal from "../components/ReportModal";
 import ReportModal1 from "../components/ReportModal1";
-
+import Toast from "../components/Toast.jsx";
 export default function PostPage() {
   const { postId } = useParams();
   const { currentUser } = useAuth();
@@ -44,8 +44,11 @@ export default function PostPage() {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isReportModalOpen1, setIsReportModalOpen1] = useState(false);
   const [reportingTarget, setReportingTarget] = useState(null);
-const [isJoined, setIsJoined] = useState(false); // <-- ADD THIS
+  const [isJoined, setIsJoined] = useState(false); // <-- ADD THIS
   const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
+  const [toast, setToast] = useState({ isOpen: false, message: '', type: 'info' }); // For report/join toasts
+  const [isDeleteToastOpen, setIsDeleteToastOpen] = useState(false); // For delete confirmation
+  // --- END ADD STATE ---  
   useEffect(() => {
     if (!postId) {
       setIsLoading(false);
@@ -134,33 +137,41 @@ const [isJoined, setIsJoined] = useState(false); // <-- ADD THIS
     const canDelete = post.authorId === currentUser.uid || currentUserPermissions?.canDeletePosts;
 
     if (!canDelete) {
-        console.warn("User does not have permission to delete this post.");
-        return; // Exit if no permission
+      console.warn("User does not have permission to delete this post.");
+      return; // Exit if no permission
     }
 
-    if (
-      window.confirm(
-        "Are you sure you want to delete this post? This cannot be undone."
-      )
-    ) {
-      try {
-        const postRef = doc(db, "posts", post.id);
-        await updateDoc(postRef, { isDeleted: true });
+    setIsDeleteToastOpen(true);
+    // --- END REPLACEMENT ---
+  };// Runs when user clicks "Confirm" on the delete toast
+  const confirmDeletePost = async () => {
+    if (!currentUser || !post) return; // Safety check
 
-        // Decrement post count only if communityId exists
-        if (post.communityId) {
-            const communityRef = doc(db, "communities", post.communityId);
-            await updateDoc(communityRef, { numPosts: increment(-1) });
-            navigate(`/app/community/${post.communityId}`); // Navigate back to community
-        } else {
-             navigate('/app'); // Navigate to home if no community context
-        }
-      } catch (err) {
-        console.error("Error deleting post:", err);
-        alert("Failed to delete post.");
+    try {
+      const postRef = doc(db, "posts", post.id);
+      await updateDoc(postRef, { isDeleted: true });
+
+      // Decrement post count only if communityId exists
+      if (post.communityId) {
+        const communityRef = doc(db, "communities", post.communityId);
+        await updateDoc(communityRef, { numPosts: increment(-1) });
+        navigate(`/app/community/${post.communityId}`); // Navigate back to community
+      } else {
+        navigate('/app'); // Navigate to home if no community context
       }
+    } catch (err) {
+      console.error("Error deleting post:", err);
+      alert("Failed to delete post.");
+    } finally {
+      setIsDeleteToastOpen(false); // Close toast
     }
   };
+
+  // Runs when user clicks "Cancel" on the delete toast
+  const cancelDeletePost = () => {
+    setIsDeleteToastOpen(false); // Just close the toast
+  };
+  
 
   const handleVote = async (voteValue) => {
     if (!currentUser || !post) return;
@@ -467,7 +478,30 @@ const [isJoined, setIsJoined] = useState(false); // <-- ADD THIS
         currentUser={currentUser}
         onReportSubmit={handleReportSubmit}
       />
+      {/* --- ADD THIS BLOCK FOR DELETE CONFIRMATION --- */}
+      {isDeleteToastOpen && (
+        <Toast
+          message="Are you sure you want to delete this post?"
+          type="error" // This will use your custom gray/red border bg
+          mode="confirm"
+          onConfirm={confirmDeletePost}
+          onCancel={cancelDeletePost}
+          confirmText="Delete"
+          cancelText="Cancel"
+        />
+      )}
+      {/* --- END ADD BLOCK --- */}
       
+      {/* Toast for reporting (from previous steps) */}
+      {toast.isOpen && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          mode="notify"
+          cancelText="OK"
+          onCancel={() => setToast({ isOpen: false, message: '', type: 'info' })}
+        />
+      )}
     </div>
   );
 }

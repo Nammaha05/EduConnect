@@ -28,7 +28,7 @@ import ReportModal from "../components/ReportModal.jsx";
 import { LoaderCircle } from "lucide-react"; // Or your preferred loading spinner
 import SkeletonCommunityHeader from "../components/SkeletonCommunityHeader.jsx";
 import SkeletonPostCard from "../components/SkeletonPostCard.jsx";
-
+import Toast from "../components/Toast.jsx";
 const POSTS_PER_PAGE = 10;
 
 export default function CommunityPage() {
@@ -50,6 +50,8 @@ export default function CommunityPage() {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [postToReport, setPostToReport] = useState(null);
 const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
+const [postToDelete, setPostToDelete] = useState(null);
+  const [isDeleteToastOpen, setIsDeleteToastOpen] = useState(false);
  /*const isModerator =
     (currentUser && community?.moderators && community.moderators[currentUser.uid]) || // Check if user UID is a key in the moderators object
     community?.ownerId === currentUser?.uid;*/
@@ -226,8 +228,33 @@ const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
         // --- END OF ADDED BLOCK ---
         setIsJoined(false);
       } else {
+        // 1. Check for ban
+        const communitySnap = await getDoc(communityDocRef); // Re-fetch community data for the check
+        const communityData = communitySnap.data();
+        const banInfo = communityData.removedMembers?.[currentUser.uid];
+
+        if (banInfo) {
+            const canJoinAt = banInfo.canJoinAt.toDate(); // Convert Firestore timestamp to JS Date
+            if (new Date() < canJoinAt) {
+                // User is still banned
+                alert(`You are temporarily removed from this community. You can rejoin on ${canJoinAt.toLocaleDateString()}.`);
+                setIsProcessing(false);
+                return;
+            }
+        }
+        
+        // 2. User is not banned (or ban expired), proceed with join
+        // We'll prepare an update object to either remove the ban or just join
+        const updateData = {
+            numMembers: increment(1)
+        };
+        
+        if (banInfo) {
+            // If ban expired, remove them from the removedMembers map
+            updateData[`removedMembers.${currentUser.uid}`] = deleteField();
+        }
         await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayUnion(communityId) });
-        await updateDoc(communityDocRef, { numMembers: increment(1) });
+        await updateDoc(communityDocRef, updateData, { numMembers: increment(1) });
         const memberData = {
           communityId: communityId,
           userId: currentUser.uid,
@@ -259,21 +286,46 @@ const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
     setIsReportModalOpen(true);
   };
   
-  const handleDeletePost = async (postId) => {
+  const handleDeletePost = async (postId, communityId) => {
     if (!currentUser) return;
-    if (window.confirm("Are you sure you want to delete this post?")) {
-      try {
-        const postRef = doc(db, "posts", postId);
-        await updateDoc(postRef, { isDeleted: true });
-        const communityRef = doc(db, "communities", communityId);
+  // Store the post info and open the confirmation toast
+    setPostToDelete({ id: postId, communityId: communityId });
+    setIsDeleteToastOpen(true);
+    // --- END ADD ---
+  };
+// --- ADD THIS FUNCTION ---
+  // Runs when user clicks "Confirm" on the delete toast
+  const confirmDeletePost = async () => {
+    if (!postToDelete || !currentUser) return; // Safety check
+
+    const { id: postId, communityId: commId } = postToDelete; // Get data from state
+
+    try {
+      const postRef = doc(db, "posts", postId);
+      await updateDoc(postRef, { isDeleted: true });
+
+      // communityId is NOT from useParams here, so we use the one from state
+      if (commId) {
+        const communityRef = doc(db, "communities", commId);
         await updateDoc(communityRef, { numPosts: increment(-1) });
-        setPosts((prevPosts) => prevPosts.filter((p) => p.id !== postId));
-      } catch (err) {
-        console.error("Error deleting post:", err);
       }
+      
+      setPosts((prevPosts) => prevPosts.filter((p) => p.id !== postId));
+    } catch (err) {
+      console.error("Error deleting post:", err);
+    } finally {
+      // Clean up state
+      setIsDeleteToastOpen(false);
+      setPostToDelete(null);
     }
   };
 
+  // --- ADD THIS FUNCTION ---
+  // Runs when user clicks "Cancel" on the delete toast
+  const cancelDeletePost = () => {
+    setIsDeleteToastOpen(false);
+    setPostToDelete(null);
+  };
   const handleReportSubmit = async (finalReason) => {
     if (!currentUser || !postToReport || !finalReason) return;
     const postRef = doc(db, "posts", postToReport.id);
@@ -403,6 +455,17 @@ const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
         currentUser={currentUser}
         onReportSubmit={handleReportSubmit}
       />
+      {isDeleteToastOpen && (
+        <Toast
+          message="Are you sure you want to delete this post?"
+          type="error"
+          mode="confirm"
+          onConfirm={confirmDeletePost}
+          onCancel={cancelDeletePost}
+          confirmText="Delete"
+          cancelText="Cancel"
+        />
+      )}
     </>
   );
 }

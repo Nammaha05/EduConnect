@@ -118,11 +118,11 @@ export default function PostCard({ post, onReportClick, onDeleteClick, moderator
           </button>
 
           {/* Share */}
-          <button className="flex items-center gap-2  text-gray-400 hover:text-white">
+         {/* <button className="flex items-center gap-2  text-gray-400 hover:text-white">
             <ShareIcon />
             <span className="text-sm font-medium">Share</span>
           </button>
-
+*/}
           {/* NEW: Show delete button if user is author OR moderator */}
           {isJoined && (isAuthor || moderatorPermissions?.canDeletePosts) && (
             <button onClick={handleDelete} className="flex items-center gap-1 text-gray-400 hover:text-red-400" title="Delete Post">

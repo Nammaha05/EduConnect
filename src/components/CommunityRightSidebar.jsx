@@ -12,11 +12,13 @@ import {
     arrayUnion, 
     increment, 
     deleteDoc ,
-    deleteField
+    deleteField,
+    serverTimestamp
 } from 'firebase/firestore'; 
 import AssignPermissionsModal, { ALL_PERMISSIONS } from './AssignPermissionsModal.jsx'; // <-- ADD THIS
 import { db } from '../firebase.jsx';
 import { useAuth } from '../context/AuthContext';
+import RemoveMemberModal from './RemoveMemberModal.jsx';
 // UPDATED ICON IMPORT
 import { Edit, ChevronDown, Eye, MoreVertical } from 'lucide-react';
 import SkeletonCommunityRightSidebar from './SkeletonCommunityRightSidebar.jsx';
@@ -52,6 +54,8 @@ const CommunityRightSidebar = () => {
 
     const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
 const [memberToManage, setMemberToManage] = useState(null);
+const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
+const [memberToRemove, setMemberToRemove] = useState(null);
     const MAX_DESCRIPTION_LENGTH = 150;
 
     useEffect(() => {
@@ -175,50 +179,77 @@ const [memberToManage, setMemberToManage] = useState(null);
         return () => unsubscribeMembers();
     }, [communityId]);
     
-    const handleRemoveMember = async (memberToRemove) => {
+    // Step 1: This function now just opens the modal
+    const handleOpenRemoveModal = (member) => {
         if (!isModerator || !community) return;
-        if (memberToRemove.id === community.ownerId) {
+        if (member.id === community.ownerId) {
             alert("The community owner cannot be removed.");
             return;
         }
-        if (memberToRemove.id === currentUser.uid) {
+        if (member.id === currentUser.uid) {
             alert("You cannot remove yourself. Please use the 'Leave' button.");
             return;
         }
-        // Check specific permission if not owner
         if (!isOwner && !currentUserPermissions?.canRemoveMember) {
              alert("You don't have permission to remove members.");
              return;
         }
-        if (window.confirm(`Are you sure you want to remove ${memberToRemove.username} from the community?`)) {
-            try {
-                const userDocRef = doc(db, 'users', memberToRemove.id);
-                const communityDocRef = doc(db, 'communities', communityId);
-                const communityMemberDocRef = doc(db, 'communityMembers', `${memberToRemove.id}_${communityId}`);
-                const memberSnap = await getDoc(communityMemberDocRef); // <-- THIS LINE IS UNNECESSARY
-                await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayRemove(communityId) });
-                await updateDoc(communityDocRef, { numMembers: increment(-1) });
+        
+        setMemberToRemove(member); // Set the member to be removed
+        setIsRemoveModalOpen(true); // Open the modal
+        setMemberMenuOpen(null); // Close the small dropdown
+    };
 
-                // Also remove from moderators if they are one
-                 if (community?.moderators?.[memberToRemove.id]) {
-                     await updateDoc(communityDocRef, {
-                         [`moderators.${memberToRemove.id}`]: deleteField()
-                     });
-                     await updateDoc(userDocRef, {
-                        moderatorInCommunitiesIDs: arrayRemove(communityId)
-                    });
-                 }
+    // Step 2: This new function handles the modal's submit logic
+    const handleConfirmRemove = async (memberToRemove, duration) => {
+        // Double-check permissions
+        if (!isOwner && !currentUserPermissions?.canRemoveMember) {
+             alert("You don't have permission to remove members.");
+             throw new Error("Unauthorized.");
+        }
+        
+        try {
+            const userDocRef = doc(db, 'users', memberToRemove.id);
+            const communityDocRef = doc(db, 'communities', communityId);
+            const communityMemberDocRef = doc(db, 'communityMembers', `${memberToRemove.id}_${communityId}`);
 
+            // Calculate canJoinAt timestamp
+            const now = new Date();
+            const canJoinAtDate = new Date(now.getTime() + duration.days * 24 * 60 * 60 * 1000);
 
-                if (memberSnap.exists()) {
-                    await deleteDoc(communityMemberDocRef);
-                }
-            } catch (err) {
-                console.error("Error removing member:", err);
-                alert("Failed to remove member. Please try again.");
+            // 1. Remove from user's joined list and decrement member count
+            await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayRemove(communityId) });
+            await updateDoc(communityDocRef, { numMembers: increment(-1) });
+
+            // 2. Delete their communityMember doc
+            await deleteDoc(communityMemberDocRef);
+
+            // 3. Revoke moderator status if they are one
+            if (community?.moderators?.[memberToRemove.id]) {
+                await updateDoc(communityDocRef, {
+                    [`moderators.${memberToRemove.id}`]: deleteField()
+                });
+                await updateDoc(userDocRef, {
+                    moderatorInCommunitiesIDs: arrayRemove(communityId)
+                });
             }
+
+            // 4. Add them to the removedMembers map
+            await updateDoc(communityDocRef, {
+                [`removedMembers.${memberToRemove.id}`]: {
+                    removedAt: serverTimestamp(),
+                    durationOfBan: duration.label,
+                    canJoinAt: canJoinAtDate // Store as a Firestore Timestamp
+                }
+            });
+
+        } catch (err) {
+            console.error("Error removing member:", err);
+            // Re-throw error to be caught by the modal
+            throw new Error(`Failed to remove member: ${err.message}`);
         }
     };
+    // --- END REPLACEMENT ---
     // Function for the owner to promote a member
     // NEW: Opens the permission assignment modal
     const handleOpenAssignModal = (member) => {
@@ -422,12 +453,16 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                                                                     </button>
                                                                 )
                                                             )}
-                                                            {/* Remove Member */}
+                                                            {/* --- UPDATE Remove Member Button --- */}
                                                             {canRemoveThisMember && (
-                                                                <button onClick={() => handleRemoveMember(member)} className="block w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-slate-700 rounded">
-                                                                    Remove Member
-                                                                </button>
-                                                            )}
+                                                            <button 
+                                                            onClick={() => handleOpenRemoveModal(member)} // <-- UPDATE onClick
+                                                            className="block w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-slate-700 rounded"
+                                                             >
+                                                            Remove Member
+                                                           </button>
+                                )}
+                        {/* --- END UPDATE --- */}
                                                         </div>
                                                     )}
                                                 </div>
@@ -543,6 +578,15 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                 initialPermissions={memberToManage ? community?.moderators?.[memberToManage.id] : null}
             />
         {/* --- END ADDED MODAL --- */}
+        {/* --- ADD NEW MODAL RENDERING --- */}
+            <RemoveMemberModal
+                isOpen={isRemoveModalOpen}
+                onClose={() => { setIsRemoveModalOpen(false); setMemberToRemove(null); }}
+                member={memberToRemove}
+                communityName={community?.communityName || ''}
+                onSubmit={handleConfirmRemove}
+            />
+            {/* --- END NEW MODAL --- */}
       </>  
     );
     

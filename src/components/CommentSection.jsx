@@ -22,7 +22,7 @@ import {
 } from "firebase/firestore";
 import CommentCard from "./CommentCard";
 import CommentForm from "./CommentForm";
-
+import Toast from "./Toast.jsx"; // <-- 1. IMPORT TOAST
 export default function CommentSection({ postId,communityId,  onReportRequest, currentUserPermissions, isJoined }) {
   const { currentUser } = useAuth();
   const [comments, setComments] = useState([]);
@@ -30,7 +30,8 @@ export default function CommentSection({ postId,communityId,  onReportRequest, c
   const [error, setError] = useState("");
   const [sortBy, setSortBy] = useState("best"); // best, new, old, top
   const [collapsedComments, setCollapsedComments] = useState(new Set());
-
+  const [commentToDelete, setCommentToDelete] = useState(null);
+  const [isDeleteToastOpen, setIsDeleteToastOpen] = useState(false);
   useEffect(() => {
     if (!postId) {
       setError("No post ID provided");
@@ -206,10 +207,16 @@ export default function CommentSection({ postId,communityId,  onReportRequest, c
       setError("Failed to add comment.");
     }
   };
+const requestDelete = (commentId) => {
+    setCommentToDelete(commentId);
+    setIsDeleteToastOpen(true);
+  };
+  const confirmDelete = async () => {
+    if (!commentToDelete) return; // Safety check
 
-  const handleDelete = async (commentId) => {
     try {
-      await updateDoc(doc(db, "comments", commentId), {
+      // This is your old logic from handleDelete
+      await updateDoc(doc(db, "comments", commentToDelete), {
         isDeleted: true,
         deletedAt: serverTimestamp(),
         content: "[deleted]",
@@ -218,10 +225,21 @@ export default function CommentSection({ postId,communityId,  onReportRequest, c
       await updateDoc(doc(db, "posts", postId), {
         commentsCount: increment(-1),
       });
+      // onSnapshot will handle the UI update automatically
     } catch (err) {
       console.error("Error deleting comment:", err);
       setError("Failed to delete comment.");
+    } finally {
+      // 3. Clean up and close the toast
+      setCommentToDelete(null);
+      setIsDeleteToastOpen(false);
     }
+  };
+
+  // 3. This new function runs when the user clicks "Cancel"
+  const cancelDelete = () => {
+    setCommentToDelete(null);
+    setIsDeleteToastOpen(false);
   };
 
   const handleEdit = async (commentId, newContent) => {
@@ -303,7 +321,7 @@ export default function CommentSection({ postId,communityId,  onReportRequest, c
         <CommentCard
           comment={comment}
           onReply={(parentId, content) => handleCreateComment(content, parentId)}
-          onDelete={(commentId) => handleDelete(commentId)}
+          onDelete={requestDelete}
           onEdit={(commentId, newContent) => handleEdit(commentId, newContent)}
           onVote={(commentId, voteType) => handleVote(commentId, voteType)}
           onReportRequest={onReportRequest}
@@ -377,6 +395,17 @@ export default function CommentSection({ postId,communityId,  onReportRequest, c
       )}
 
       <div className="space-y-4 mt-4">{renderComments(sortedComments)}</div>
+       {isDeleteToastOpen && (
+        <Toast
+          message="Are you sure you want to delete this comment?"
+          type="error"
+          mode="confirm"
+          onConfirm={confirmDelete}
+          onCancel={cancelDelete}
+          confirmText="Delete"
+          cancelText="Cancel"
+        />
+      )}
     </div>
   );
 }

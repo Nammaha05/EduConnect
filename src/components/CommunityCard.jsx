@@ -50,15 +50,16 @@ const CommunityCard = ({ community }) => {
     const memberDocId = `${currentUser.uid}_${community.id}`;
     const communityMemberRef = doc(db, "communityMembers", memberDocId);
     
-    try {
+   try {
       if (isJoined) {
         // --- LEAVE LOGIC ---
         await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayRemove(community.id) });
         await updateDoc(communityDocRef, { numMembers: increment(-1) });
-        // NEW: Delete the community member document
         await deleteDoc(communityMemberRef);
 
-        if (community?.moderators?.[currentUser.uid]) {
+        // Fetch fresh community data to check moderator status before removing
+        const communitySnap = await getDoc(communityDocRef);
+        if (communitySnap.exists() && communitySnap.data().moderators?.[currentUser.uid]) {
           await updateDoc(communityDocRef, {
             [`moderators.${currentUser.uid}`]: deleteField()
           });
@@ -67,11 +68,44 @@ const CommunityCard = ({ community }) => {
           });
         }
         setIsJoined(false);
+
       } else {
-        // --- JOIN LOGIC ---
+        // --- JOIN LOGIC (WITH BAN CHECK) ---
+        
+        // 1. Re-fetch community doc to get latest ban list
+        const communitySnap = await getDoc(communityDocRef);
+        if (!communitySnap.exists()) {
+            throw new Error("Community not found.");
+        }
+        const communityData = communitySnap.data();
+        const banInfo = communityData.removedMembers?.[currentUser.uid];
+
+        // 2. Check for an active ban
+        if (banInfo) {
+            const canJoinAt = banInfo.canJoinAt.toDate(); // Convert Firestore timestamp
+            if (new Date() < canJoinAt) {
+                // User is still banned
+                alert(`You are temporarily removed from this community. You can rejoin on ${canJoinAt.toLocaleDateString()}.`);
+                setIsProcessing(false);
+                return; // Stop the function
+            }
+        }
+
+        // 3. User is not banned (or ban expired), proceed with join
+        const updateData = {
+            numMembers: increment(1)
+        };
+        
+        if (banInfo) {
+            // If ban expired, remove them from the removedMembers map
+            updateData[`removedMembers.${currentUser.uid}`] = deleteField();
+        }
+
+        // Apply updates
         await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayUnion(community.id) });
-        await updateDoc(communityDocRef, { numMembers: increment(1) });
-        // NEW: Create the community member document
+        await updateDoc(communityDocRef, updateData); // Apply numMembers and ban removal
+
+        // Create the communityMember document
         const memberData = {
           communityId: community.id,
           userId: currentUser.uid,
@@ -85,6 +119,7 @@ const CommunityCard = ({ community }) => {
       }
     } catch (error) {
       console.error("Error joining/leaving community:", error);
+      alert(`An error occurred: ${error.message}`); // Show specific error
     } finally {
       setIsProcessing(false);
     }

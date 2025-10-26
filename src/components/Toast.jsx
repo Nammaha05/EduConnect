@@ -16,7 +16,7 @@ const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Con
         case 'notification': // Use check for general notifications too
         return <Check className="w-5 h-5 text-green-400" />;
       case 'error':
-        return <X className="w-5 h-5 text-red-400" />;
+        return <X className="w-5 h-5 red-text-red-800" />;
       case 'warning':
         return <AlertTriangle className="w-5 h-5 text-yellow-400" />;
       default:
@@ -29,7 +29,7 @@ const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Con
       case 'success':
         return 'bg-green-900/90 border-green-700';
       case 'error':
-        return 'bg-red-900/90 border-red-700';
+        return 'bg-gray-900/95 border-purple-800';
       case 'warning':
         return 'bg-yellow-900/90 border-yellow-700';
       default:

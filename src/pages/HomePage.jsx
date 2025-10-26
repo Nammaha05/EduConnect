@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import MainFeed from "../components/MainFeed";
 import ReportModal from "../components/ReportModal";
+import Toast from "../components/Toast.jsx";
 import {
   collection,
   query,
@@ -31,13 +32,14 @@ export default function HomePage() {
   const [lastCommunityPost, setLastCommunityPost] = useState(null);
   const [lastTagPost, setLastTagPost] = useState(null);
   const [hasMore, setHasMore] = useState(true);
-const [joinedCommunities, setJoinedCommunities] = useState([]);
+  const [joinedCommunities, setJoinedCommunities] = useState([]);
   // State for reporting
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [postToReport, setPostToReport] = useState(null);
-const [moderatorPermissionsMap, setModeratorPermissionsMap] = useState({});
+  const [moderatorPermissionsMap, setModeratorPermissionsMap] = useState({});
   const [sortBy, setSortBy] = useState("new");
-  
+  const [postToDelete, setPostToDelete] = useState(null); // Will store { id, communityId }
+  const [isDeleteToastOpen, setIsDeleteToastOpen] = useState(false);
   const observer = useRef();
 
   // This effect handles fetching the initial set of posts when the user changes
@@ -353,19 +355,41 @@ const [moderatorPermissionsMap, setModeratorPermissionsMap] = useState({});
   
   const handleDeletePost = async (postId, communityId) => {
     if (!currentUser) return;
-    if (window.confirm("Are you sure you want to delete this post?")) {
-      try {
-        const postRef = doc(db, "posts", postId);
-        await updateDoc(postRef, { isDeleted: true });
-        const communityRef = doc(db, "communities", communityId);
+    setPostToDelete({ id: postId, communityId: communityId });
+    setIsDeleteToastOpen(true);
+    // --- END ADD ---
+  };
+const confirmDeletePost = async () => {
+    if (!postToDelete || !currentUser) return; // Safety check
+
+    const { id: postId, communityId: commId } = postToDelete; // Get data from state
+
+    try {
+      const postRef = doc(db, "posts", postId);
+      await updateDoc(postRef, { isDeleted: true });
+
+      // communityId is NOT from useParams here, so we use the one from state
+      if (commId) {
+        const communityRef = doc(db, "communities", commId);
         await updateDoc(communityRef, { numPosts: increment(-1) });
-        setPosts(prevPosts => prevPosts.filter(p => p.id !== postId));
-      } catch (err) {
-        console.error("Error deleting post:", err);
       }
+      
+      setPosts((prevPosts) => prevPosts.filter((p) => p.id !== postId));
+    } catch (err) {
+      console.error("Error deleting post:", err);
+    } finally {
+      // Clean up state
+      setIsDeleteToastOpen(false);
+      setPostToDelete(null);
     }
   };
 
+  // --- ADD THIS FUNCTION ---
+  // Runs when user clicks "Cancel" on the delete toast
+  const cancelDeletePost = () => {
+    setIsDeleteToastOpen(false);
+    setPostToDelete(null);
+  };
   const handleReportSubmit = async (finalReason) => {
     if (!currentUser || !postToReport || !finalReason) return;
     const postRef = doc(db, "posts", postToReport.id);
@@ -416,6 +440,17 @@ const [moderatorPermissionsMap, setModeratorPermissionsMap] = useState({});
       {!loading && !hasMore && posts.length > 0 && <p className="text-gray-500 text-center py-4">You've reached the end!</p>}
       {!loading && posts.length === 0 && <p className="text-gray-500 text-center py-4">Your feed is empty. Join some communities or follow tags to get started!</p>}
       <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} post={postToReport} currentUser={currentUser} onReportSubmit={handleReportSubmit} />
+    {isDeleteToastOpen && (
+        <Toast
+          message="Are you sure you want to delete this post?"
+          type="error"
+          mode="confirm"
+          onConfirm={confirmDeletePost}
+          onCancel={cancelDeletePost}
+          confirmText="Delete"
+          cancelText="Cancel"
+        />
+      )}
     </div>
   );
 }

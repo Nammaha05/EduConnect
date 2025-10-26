@@ -71,7 +71,10 @@ export default function CommentCard({
 
   const handleVote = async (voteType) => { if (!currentUser || !onVote) return; await onVote(comment.id, voteType); };
   const handleEdit = async () => { if (!onEdit) return; if (editContent.trim() && editContent !== comment.content) { await onEdit(comment.id, editContent.trim()); } setIsEditing(false); };
-  const handleDelete = async () => { if (!onDelete) return; if (window.confirm('Are you sure you want to delete this comment?')) { await onDelete(comment.id); } };
+ const handleDelete = () => {
+    if (!onDelete) return;
+    onDelete(comment.id); // Just call the prop, the parent will handle confirmation
+  };
   const handleReply = (replyContent) => { if (!onReply) return; onReply(comment.id, replyContent); setShowReplyForm(false); };
 const isAuthor = currentUser && currentUser.uid === comment.authorId;
 const handleReportComment = () => {
