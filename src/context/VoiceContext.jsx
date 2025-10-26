@@ -45,11 +45,29 @@ export const VoiceProvider = ({ children }) => {
 
       const pc = new RTCPeerConnection({
         iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' },
-          { urls: 'stun:stun3.l.google.com:19302' },
-          { urls: 'stun:stun4.l.google.com:19302' },
+          {
+            urls: "stun:stun.relay.metered.ca:80",
+          },
+          {
+            urls: "turn:global.relay.metered.ca:80",
+            username: "09a1d68df78ec1ae5801cbfe",
+            credential: "bPwtdRzeS5avVDsj",
+          },
+          {
+            urls: "turn:global.relay.metered.ca:80?transport=tcp",
+            username: "09a1d68df78ec1ae5801cbfe",
+            credential: "bPwtdRzeS5avVDsj",
+          },
+          {
+            urls: "turn:global.relay.metered.ca:443",
+            username: "09a1d68df78ec1ae5801cbfe",
+            credential: "bPwtdRzeS5avVDsj",
+          },
+          {
+            urls: "turns:global.relay.metered.ca:443?transport=tcp",
+            username: "09a1d68df78ec1ae5801cbfe",
+            credential: "bPwtdRzeS5avVDsj",
+          },
         ],
       });
 
@@ -208,14 +226,30 @@ export const VoiceProvider = ({ children }) => {
     async (communityId, communityName, options = {}) => {
       if (!currentUser) return;
       try {
+        // Load saved voice settings from localStorage
+        const savedSettings = localStorage.getItem('voiceSettings');
+        let selectedMic = '';
+        if (savedSettings) {
+          try {
+            const settings = JSON.parse(savedSettings);
+            selectedMic = settings.selectedMic || '';
+          } catch (error) {
+            console.error('Error loading voice settings:', error);
+          }
+        }
+
         const audioConstraints = {
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
         };
-        if (options.deviceId) {
-          audioConstraints.deviceId = { exact: options.deviceId };
+
+        // Use deviceId from options (for dynamic switching) or saved settings
+        const deviceId = options.deviceId || selectedMic;
+        if (deviceId) {
+          audioConstraints.deviceId = { exact: deviceId };
         }
+
         const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
         localStreamRef.current = stream;
 
