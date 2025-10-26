@@ -206,10 +206,25 @@ const CommunityCreationPage = () => {
                 await updateDoc(communityDocRef, communityData);
                 setSuccess('Community updated successfully!');
             } else { // CREATE MODE
+                // Define the owner's moderator permissions object
+            const ownerPermissions = {
+                canDeletePosts: true,
+                canDeleteComments: true,
+                canReviewPosts: true,
+                canReviewComments: true,
+                canEditCommunity: true,
+                canAssignModerator: true,
+                canRemoveMember: true,
+                canBanMember: true // Added this based on your request
+            };
+                
                 const newCommunityRef = await addDoc(collection(db, 'communities'), {
                     ...communityData,
                     ownerId: currentUser.uid,
                     moderatorIds: [currentUser.uid],
+                    moderators: {
+                    [currentUser.uid]: ownerPermissions // Store permissions under the user's UID
+                    },
                     numMembers: 1,
                     numPosts: 0,
                     createdAt: serverTimestamp(),

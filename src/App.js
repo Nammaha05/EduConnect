@@ -109,9 +109,9 @@ function App() {
             <Route path="/app/community/:communityId/review-comments" element={<ReviewCommentsPage />} />
   
              {/* NEW ROUTE FOR REVIEWING POSTS */}
-             <Route path="/app/community/:communityId/review" element={<ReviewPostsPage />} />
+             {/*<Route path="/app/community/:communityId/review" element={<ReviewPostsPage />} />*/}
               {/* NEW ROUTE FOR REVIEWING COMMENTS */}
-            <Route path="/app/community/:communityId/review-comments" element={<ReviewCommentsPage />} />
+           {/* <Route path="/app/community/:communityId/review-comments" element={<ReviewCommentsPage />} />*/}
 
                     <Route path="community/:communityId/study-group" element={<StudyGroupPage />} />
                     <Route path="post/:postId" element={<PostPage />} />

@@ -19,6 +19,7 @@ import {
   serverTimestamp,
   setDoc,
   deleteDoc,
+  deleteField
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
@@ -48,10 +49,10 @@ export default function CommunityPage() {
   const observer = useRef();
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [postToReport, setPostToReport] = useState(null);
-
-  const isModerator =
-    community?.moderatorIds?.includes(currentUser?.uid) ||
-    community?.ownerId === currentUser?.uid;
+const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
+ /*const isModerator =
+    (currentUser && community?.moderators && community.moderators[currentUser.uid]) || // Check if user UID is a key in the moderators object
+    community?.ownerId === currentUser?.uid;*/
 
   // --- NEW: COMBINED USEEFFECT FOR INITIAL DATA ---
   useEffect(() => {
@@ -73,9 +74,32 @@ export default function CommunityPage() {
 
         // Process community data
         if (communitySnap.exists()) {
-          setCommunity({ id: communitySnap.id, ...communitySnap.data() });
+         // --- DEFINE communityData FIRST ---
+          const communityData = { id: communitySnap.id, ...communitySnap.data() };
+          setCommunity(communityData);
+        // --- PASTE THE PERMISSION CHECK BLOCK HERE ---
+          if (currentUser) {
+            if (communityData.ownerId === currentUser.uid) {
+              // Owner gets all permissions...
+              setCurrentUserPermissions(communityData.moderators?.[currentUser.uid] || {
+                  canDeletePosts: true, canDeleteComments: true, canReviewPosts: true,
+                  canReviewComments: true, canAssignModerator: true, canRemoveMember: true,
+                  canBanMember: true, canEditCommunity: true
+              });
+            } else if (communityData.moderators && communityData.moderators[currentUser.uid]) {
+              // If user is listed in moderators object...
+              setCurrentUserPermissions(communityData.moderators[currentUser.uid]);
+            } else {
+              // User is not owner or listed moderator
+              setCurrentUserPermissions(null);
+            }
+          } else {
+            setCurrentUserPermissions(null); // No user logged in
+          }
+          // --- END PERMISSION CHECK BLOCK ---
         } else {
           console.error("Community not found");
+          setCurrentUserPermissions(null);
           // Optionally navigate to a 404 page
         }
 
@@ -88,6 +112,7 @@ export default function CommunityPage() {
         }
       } catch (err) {
         console.error("Error fetching initial community data:", err);
+      setCurrentUserPermissions(null); // Reset on error
       } finally {
         setPageLoading(false); // Turn off the main loader
       }
@@ -188,6 +213,17 @@ export default function CommunityPage() {
         await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayRemove(communityId) });
         await updateDoc(communityDocRef, { numMembers: increment(-1) });
         await deleteDoc(communityMemberRef);
+        // Check if user is a moderator and remove them if they leave
+        if (community?.moderators?.[currentUser.uid]) {
+          await updateDoc(communityDocRef, {
+            [`moderators.${currentUser.uid}`]: deleteField()
+          });
+          // Also remove from the user's list of moderated communities
+          await updateDoc(userDocRef, {
+            moderatorInCommunitiesIDs: arrayRemove(communityId)
+          });
+        }
+        // --- END OF ADDED BLOCK ---
         setIsJoined(false);
       } else {
         await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayUnion(communityId) });
@@ -322,26 +358,31 @@ export default function CommunityPage() {
         </div>
 
         {/* Posts Feed */}
-        {posts.map((post, index) =>
-          posts.length === index + 1 ? (
-            <div ref={lastPostElementRef} key={post.id}>
-              <PostCard
-                post={post}
-                onReportClick={openReportModal}
-                onDeleteClick={handleDeletePost}
-                isModerator={isModerator}
-              />
+        {/* Posts Feed */}
+        {posts.map((post, index) => {
+          // Define props once
+          const postCardProps = {
+           // key: post.id, // Key should be on the outer element if using ref
+            post: post,
+            onReportClick: openReportModal,
+            onDeleteClick: handleDeletePost,
+            moderatorPermissions: currentUserPermissions, // Pass permissions
+            isJoined: isJoined // <-- ADD THIS LINE
+          };
+        
+
+          // Conditionally render with ref on the last element's wrapper
+          return posts.length === index + 1 ? (
+            <div ref={lastPostElementRef} key={post.id}> {/* Key moved here */}
+              <PostCard {...postCardProps} /> {/* Spread props */}
             </div>
           ) : (
-            <PostCard
-              key={post.id}
-              post={post}
-              onReportClick={openReportModal}
-              onDeleteClick={handleDeletePost}
-              isModerator={isModerator}
-            />
+            // Key is needed here too for React list rendering
+            <PostCard key={post.id} {...postCardProps} />  
           )
-        )}
+        
+      })}
+
         
         {/* Status Messages */}
         {isLoading && (

@@ -3,13 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { db } from "../firebase";
 import { doc, updateDoc, increment, deleteField, serverTimestamp } from "firebase/firestore";
-import { ArrowBigUpIcon, ArrowBigDownIcon, MessageSquareIcon, ShareIcon } from "../icons/index.jsx";
+import { ArrowBigUpIcon, ArrowBigDownIcon, MessageSquareIcon, TrashIcon, ShareIcon } from "../icons/index.jsx";
 
 import ImageViewer from "./ImageViewer";
-import { Flag, FilePenLine, Trash2 } from "lucide-react";
+import { Flag, FilePenLine } from "lucide-react";
 
 // NEW: Accept isModerator prop
-export default function PostCard({ post, onReportClick, onDeleteClick, isModerator }) {
+export default function PostCard({ post, onReportClick, onDeleteClick, moderatorPermissions, isJoined }) {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
 
@@ -84,10 +84,12 @@ export default function PostCard({ post, onReportClick, onDeleteClick, isModerat
           {isAuthor && (
             <button 
               onClick={handleEdit} 
-              className="p-1.5 rounded-full hover:bg-gray-700 text-gray-400"
+              className=" text-gray-400 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Edit Post"
+              disabled={!isJoined} // <-- ADD THIS
+              title={!isJoined ? "Join community to edit" : "Edit Post"} // <-- Add helpful title
             > <span><FilePenLine size={16} /> </span>
-            </button> 
+            </button>
           )} 
         </p> 
 
@@ -110,21 +112,21 @@ export default function PostCard({ post, onReportClick, onDeleteClick, isModerat
           </div>
 
           {/* Comments */}
-          <button onClick={handleOpenPost} className="flex items-center gap-2 hover:bg-gray-700/50 px-3 py-2 rounded-full">
+          <button onClick={handleOpenPost} className="flex items-center gap-2  text-gray-400 hover:text-white">
             <MessageSquareIcon />
             <span className="text-sm font-medium">{post.commentsCount || 0} Comments</span>
           </button>
 
           {/* Share */}
-          <button className="flex items-center gap-2 hover:bg-gray-700/50 px-3 py-2 rounded-full">
+          <button className="flex items-center gap-2  text-gray-400 hover:text-white">
             <ShareIcon />
             <span className="text-sm font-medium">Share</span>
           </button>
 
           {/* NEW: Show delete button if user is author OR moderator */}
-          {(isAuthor || isModerator) && (
-            <button onClick={handleDelete} className="flex items-center gap-2 hover:bg-gray-700/50 px-3 py-2 rounded-full text-red-400">
-              <span> <Trash2 size={18} /> </span> 
+          {isJoined && (isAuthor || moderatorPermissions?.canDeletePosts) && (
+            <button onClick={handleDelete} className="flex items-center gap-1 text-gray-400 hover:text-red-400" title="Delete Post">
+              <span > <TrashIcon size={18} /> </span> 
               <span className="text-sm font-medium">Delete</span>
             </button>
           )}
@@ -133,11 +135,14 @@ export default function PostCard({ post, onReportClick, onDeleteClick, isModerat
           {!isAuthor && (
             <button 
               onClick={() => onReportClick(post)} 
-              disabled={hasReported || !currentUser}
-              className="flex items-center gap-2 hover:bg-gray-700/50 px-3 py-2 rounded-full disabled:cursor-not-allowed disabled:opacity-60"
+              // Add !isJoined to disabled check
+              disabled={!isJoined || hasReported || !currentUser} 
+              className={`flex items-center gap-2 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50 ${hasReported ? "text-red-500" : "text-gray-400 hover:text-white"}`} // Cleaned up classes
+              // Add helpful title
+              title={!isJoined ? "Join community to report" : (hasReported ? "Reported" : "Report")}
             >
-              <Flag size={18} className={hasReported ? "text-red-500" : "text-gray-400"} />
-              <span className={`text-sm font-medium ${hasReported ? "text-red-500" : "text-gray-400"}`}>
+              <Flag size={18}  />
+              <span className="text-sm font-medium">
                 {hasReported ? 'Reported' : 'Report'}
               </span>
             </button>

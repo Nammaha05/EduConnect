@@ -31,11 +31,11 @@ export default function HomePage() {
   const [lastCommunityPost, setLastCommunityPost] = useState(null);
   const [lastTagPost, setLastTagPost] = useState(null);
   const [hasMore, setHasMore] = useState(true);
-
+const [joinedCommunities, setJoinedCommunities] = useState([]);
   // State for reporting
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [postToReport, setPostToReport] = useState(null);
-
+const [moderatorPermissionsMap, setModeratorPermissionsMap] = useState({});
   const [sortBy, setSortBy] = useState("new");
   
   const observer = useRef();
@@ -44,6 +44,8 @@ export default function HomePage() {
   useEffect(() => {
     if (!currentUser) {
       setPosts([]);
+      setJoinedCommunities([]); // Clear joined communities on logout
+      setModeratorPermissionsMap({}); // Clear permissions on logout
       setLoading(false);
       return;
     }
@@ -54,7 +56,7 @@ export default function HomePage() {
       setLastCommunityPost(null);
       setLastTagPost(null);
       setHasMore(true);
-      if (observer.current) observer.current.disconnect();
+      setModeratorPermissionsMap({}); // Reset permissions map      if (observer.current) observer.current.disconnect();
 
       try {
         const userDocRef = doc(db, "users", currentUser.uid);
@@ -66,8 +68,34 @@ export default function HomePage() {
         }
         
         const userData = userDocSnap.data();
-        const joinedCommunities = userData.joinedCommunitiesIDs || [];
+        const userJoinedCommunities = userData.joinedCommunitiesIDs || [];
         const selectedTags = userData.selectedTags || [];
+        setJoinedCommunities(userJoinedCommunities);
+
+        // --- FETCH MODERATOR PERMISSIONS ---
+        const moderatedCommunityIds = userData.moderatorInCommunitiesIDs || [];
+        const permissionsMap = {};
+        if (moderatedCommunityIds.length > 0) {
+            const communityPromises = moderatedCommunityIds.map(id => getDoc(doc(db, "communities", id)));
+            const communitySnaps = await Promise.all(communityPromises);
+
+            communitySnaps.forEach(snap => {
+                if (snap.exists()) {
+                    const communityData = snap.data();
+                    // Store the specific user's permissions for this community
+                    if (communityData.moderators && communityData.moderators[currentUser.uid]) {
+                       permissionsMap[snap.id] = communityData.moderators[currentUser.uid];
+                    }
+                    // Handle owner case specifically if needed (might be redundant if owner is always in moderators object)
+                    else if (communityData.ownerId === currentUser.uid && communityData.moderators?.[currentUser.uid]) {
+                       permissionsMap[snap.id] = communityData.moderators[currentUser.uid];
+                    }
+                }
+            });
+            setModeratorPermissionsMap(permissionsMap);
+        }
+        // --- END FETCH MODERATOR PERMISSIONS ---
+        
         let newPosts = [];
 
         if (joinedCommunities.length > 0) {
@@ -84,9 +112,8 @@ export default function HomePage() {
             setLastCommunityPost(commSnap.docs[commSnap.docs.length - 1]);
           }
         }
-
         if (selectedTags.length > 0) {
-          const tagQuery = query(
+            const tagQuery = query(
             collection(db, "posts"),
             where("tags", "array-contains-any", selectedTags.slice(0, 10)),
             where("isDeleted", "==", false),
@@ -94,17 +121,19 @@ export default function HomePage() {
             limit(POSTS_PER_PAGE)
           );
 
-          const tagSnap = await getDocs(tagQuery);
-          newPosts.push(...tagSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-          if (tagSnap.docs.length > 0) {
-            setLastTagPost(tagSnap.docs[tagSnap.docs.length - 1]);
-          }
+            const tagSnap = await getDocs(tagQuery);
+            newPosts.push(...tagSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+            if (tagSnap.docs.length > 0) {
+              setLastTagPost(tagSnap.docs[tagSnap.docs.length - 1]);
+            }
         }
-        
         if (newPosts.length < POSTS_PER_PAGE) {
             setHasMore(false);
         }
+        // --- END FETCH POSTS ---
 
+        // --- ADD COMMUNITY NAMES ---
+        // This part was also missing, re-adding it
         const postsWithNames = await Promise.all(
           newPosts.map(async (post) => {
             if (post.communityId && !post.communityName) {
@@ -114,6 +143,7 @@ export default function HomePage() {
             return post;
           })
         );
+        // --- END ADD COMMUNITY NAMES ---
         
         const uniquePosts = postsWithNames.filter((post, index, self) => index === self.findIndex(p => p.id === post.id));
         //uniquePosts.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
@@ -379,6 +409,8 @@ export default function HomePage() {
         onReportClick={openReportModal} 
         onDeleteClick={handleDeletePost}
         lastPostElementRef={lastPostElementRef}
+        moderatorPermissionsMap={moderatorPermissionsMap} // <-- PASS MAP DOWN
+      joinedCommunities={joinedCommunities}
       />
       {loading && posts.length > 0 && <p className="text-gray-400 text-center py-4">Loading more posts...</p>}
       {!loading && !hasMore && posts.length > 0 && <p className="text-gray-500 text-center py-4">You've reached the end!</p>}

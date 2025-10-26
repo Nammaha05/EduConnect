@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { doc, getDoc, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, arrayUnion, arrayRemove, increment, deleteDoc,
+    deleteField,
+    setDoc,           // <-- ADD THIS
+    serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 
@@ -69,19 +72,40 @@ const PostRightSidebar = () => {
 
     const userRef = doc(db, "users", currentUser.uid);
     const communityRef = doc(db, "communities", community.id);
-
+// --- ADD THIS LINE ---
+    const memberDocId = `${currentUser.uid}_${community.id}`;
+    const communityMemberRef = doc(db, "communityMembers", memberDocId);
+    // --- END OF ADDED LINE ---
     try {
       if (isJoined) {
         await updateDoc(userRef, {
           joinedCommunitiesIDs: arrayRemove(community.id),
         });
         await updateDoc(communityRef, { numMembers: increment(-1) });
+        await deleteDoc(communityMemberRef);
+        if (community?.moderators?.[currentUser.uid]) {
+          await updateDoc(communityRef, {
+            [`moderators.${currentUser.uid}`]: deleteField()
+          });
+          await updateDoc(userRef, {
+            moderatorInCommunitiesIDs: arrayRemove(community.id)
+          });
+        }
         setIsJoined(false);
       } else {
         await updateDoc(userRef, {
           joinedCommunitiesIDs: arrayUnion(community.id),
         });
         await updateDoc(communityRef, { numMembers: increment(1) });
+        const memberData = {
+          communityId: community.id,
+          userId: currentUser.uid,
+          role: "user",
+          joinedAt: serverTimestamp(),
+          isReported: false,
+          reportCount: 0,
+        };
+        await setDoc(communityMemberRef, memberData);
         setIsJoined(true);
       }
     } catch (err) {

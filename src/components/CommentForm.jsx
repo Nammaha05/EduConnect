@@ -11,6 +11,7 @@ export default function CommentForm({
   submitText = "Comment",
   initialContent = "",
   isEditing = false,
+  isJoined = true,
 }) {
   const { currentUser } = useAuth();
   const [content, setContent] = useState(initialContent);
@@ -63,16 +64,13 @@ export default function CommentForm({
     if (onCancel) onCancel();
   };
 
-  if (!currentUser) {
+ {/*if (currentUser && !isJoined && !isEditing) { // Don't show this if they are editing
     return (
       <div className="bg-gray-800/50 border border-gray-600 rounded-lg p-4 text-center">
-        <p className="text-gray-400 mb-3">You must be logged in to comment</p>
-        <button className="text-purple-400 hover:text-purple-300 transition-colors">
-          Log in to comment
-        </button>
+        <p className="text-gray-400">You must join the community to comment.</p>
       </div>
     );
-  }
+  }*/}
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">

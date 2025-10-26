@@ -11,21 +11,32 @@ import {
     arrayRemove, 
     arrayUnion, 
     increment, 
-    deleteDoc 
+    deleteDoc ,
+    deleteField
 } from 'firebase/firestore'; 
+import AssignPermissionsModal, { ALL_PERMISSIONS } from './AssignPermissionsModal.jsx'; // <-- ADD THIS
 import { db } from '../firebase.jsx';
 import { useAuth } from '../context/AuthContext';
 // UPDATED ICON IMPORT
-import { Edit, ChevronDown, Trash2, MoreVertical } from 'lucide-react';
+import { Edit, ChevronDown, Eye, MoreVertical } from 'lucide-react';
 import SkeletonCommunityRightSidebar from './SkeletonCommunityRightSidebar.jsx';
 
+// --- DYNAMICALLY CREATE LABELS OBJECT ---
+const PERMISSION_LABELS = ALL_PERMISSIONS.reduce((acc, perm) => {
+    acc[perm.id] = perm.label;
+    return acc;
+}, {});
+// --- END DYNAMIC CREATION ---
 const CommunityRightSidebar = () => {
     const { communityId } = useParams();
     const navigate = useNavigate();
     const { currentUser } = useAuth();
     const [community, setCommunity] = useState(null);
     const [ownerUsername, setOwnerUsername] = useState('');
-    const [moderatorUsernames, setModeratorUsernames] = useState([]);
+    const [moderatorDetails, setModeratorDetails] = useState([]);
+    const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
+    const [viewPermissionsFor, setViewPermissionsFor] = useState(null);
+    //const [moderatorUsernames, setModeratorUsernames] = useState([]);
     const [members, setMembers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -39,6 +50,8 @@ const CommunityRightSidebar = () => {
     const [memberMenuOpen, setMemberMenuOpen] = useState(null); 
     const [isJoined, setIsJoined] = useState(false);
 
+    const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+const [memberToManage, setMemberToManage] = useState(null);
     const MAX_DESCRIPTION_LENGTH = 150;
 
     useEffect(() => {
@@ -53,17 +66,36 @@ const CommunityRightSidebar = () => {
                 if (!communityDocSnap.exists()) {
                     setError('Community not found.');
                     setCommunity(null);
+                    setCurrentUserPermissions(null); // Reset permissions
                     setLoading(false);
                     return;
                 }
                 const communityData = communityDocSnap.data();
                 setCommunity(communityData);
                 const ownerId = communityData.ownerId;
-                const moderatorIds = communityData.moderatorIds || [];
+                // --- MODIFICATION START ---
+            // Check the 'moderators' object instead of 'moderatorIds'
+            const moderatorsMap = communityData.moderators || {};
+                const moderatorIds = Object.keys(moderatorsMap); 
                 const isUserOwner = ownerId === currentUser.uid;
-                const isUserModerator = moderatorIds.includes(currentUser.uid);
+                // Check if current user's UID is a key in the moderators object
+            const isUserModerator = !!moderatorsMap[currentUser.uid];
+
                 setIsOwner(isUserOwner);
                 setIsModerator(isUserOwner || isUserModerator);
+                // --- SET CURRENT USER PERMISSIONS ---
+                if (isUserOwner) {
+                     setCurrentUserPermissions(moderatorsMap[currentUser.uid] || { /* Default full owner perms */
+                        canDeletePosts: true, canDeleteComments: true, canReviewPosts: true,
+                        canReviewComments: true, canAssignModerator: true, canRemoveMember: true,
+                        canBanMember: true, canEditCommunity: true
+                     });
+                } else if (isUserModerator) {
+                     setCurrentUserPermissions(moderatorsMap[currentUser.uid]);
+                } else {
+                     setCurrentUserPermissions(null);
+                }
+                // --- END SET CURRENT USER PERMISSIONS ---
                 // =========================================start
                 try {
                     const userDocRef = doc(db, 'users', currentUser.uid);
@@ -89,10 +121,27 @@ const CommunityRightSidebar = () => {
                     setOwnerUsername(currentOwnerUsername);
                     const modUsernamesPromises = moderatorIds.map(modId => getDoc(doc(db, 'users', modId)));
                     const modUserDocSnaps = await Promise.all(modUsernamesPromises);
-                    const modUsernames = modUserDocSnaps
+                    
+                   // Build the moderatorDetails array
+                    const details = modUserDocSnaps
                         .filter(snap => snap.exists())
-                        .map(snap => snap.data().username);
-                    setModeratorUsernames([...new Set(modUsernames)]);
+                        .map(snap => ({
+                            id: snap.id,
+                            username: snap.data().username,
+                            permissions: moderatorsMap[snap.id] // Get permissions from the map
+                        }));
+
+                    // Ensure owner is first in the list if they exist
+                    const ownerIndex = details.findIndex(mod => mod.id === ownerId);
+                    if (ownerIndex > 0) {
+                         const ownerDetails = details.splice(ownerIndex, 1)[0];
+                         details.unshift(ownerDetails);
+                    } else if (ownerIndex === -1 && currentOwnerUsername) {
+                        // Add owner if somehow missing (shouldn't happen with new structure)
+                        details.unshift({ id: ownerId, username: currentOwnerUsername, permissions: moderatorsMap[ownerId] })
+                    }
+
+                    setModeratorDetails(details); // Set the new state
                 } catch (err) {
                     console.error('Error fetching user data:', err);
                 } finally {
@@ -136,14 +185,34 @@ const CommunityRightSidebar = () => {
             alert("You cannot remove yourself. Please use the 'Leave' button.");
             return;
         }
+        // Check specific permission if not owner
+        if (!isOwner && !currentUserPermissions?.canRemoveMember) {
+             alert("You don't have permission to remove members.");
+             return;
+        }
         if (window.confirm(`Are you sure you want to remove ${memberToRemove.username} from the community?`)) {
             try {
                 const userDocRef = doc(db, 'users', memberToRemove.id);
                 const communityDocRef = doc(db, 'communities', communityId);
                 const communityMemberDocRef = doc(db, 'communityMembers', `${memberToRemove.id}_${communityId}`);
+                const memberSnap = await getDoc(communityMemberDocRef); // <-- THIS LINE IS UNNECESSARY
                 await updateDoc(userDocRef, { joinedCommunitiesIDs: arrayRemove(communityId) });
                 await updateDoc(communityDocRef, { numMembers: increment(-1) });
-                await deleteDoc(communityMemberDocRef);
+
+                // Also remove from moderators if they are one
+                 if (community?.moderators?.[memberToRemove.id]) {
+                     await updateDoc(communityDocRef, {
+                         [`moderators.${memberToRemove.id}`]: deleteField()
+                     });
+                     await updateDoc(userDocRef, {
+                        moderatorInCommunitiesIDs: arrayRemove(communityId)
+                    });
+                 }
+
+
+                if (memberSnap.exists()) {
+                    await deleteDoc(communityMemberDocRef);
+                }
             } catch (err) {
                 console.error("Error removing member:", err);
                 alert("Failed to remove member. Please try again.");
@@ -151,19 +220,57 @@ const CommunityRightSidebar = () => {
         }
     };
     // Function for the owner to promote a member
-    const handlePromoteToModerator = async (memberToPromote) => {
-        setMemberMenuOpen(null); // Close the menu
-        if (!isOwner || !community) return;
+    // NEW: Opens the permission assignment modal
+    const handleOpenAssignModal = (member) => {
+        setMemberToManage(member);
+        setIsAssignModalOpen(true);
+        setMemberMenuOpen(null); // Close the member action menu
+    };
+// --- handleOpenEditModal (Used for Editing Existing Mods) ---
+    const handleOpenEditModal = (member) => {
+        const modDetails = community?.moderators?.[member.id];
+        if (!modDetails) {
+            console.error("Moderator details not found for editing");
+            return;
+        }
+        setMemberToManage({ id: member.id, username: member.username }); // Pass essential info
+        // The modal will use the initialPermissions prop to pre-fill
+        setIsAssignModalOpen(true);
+        setMemberMenuOpen(null); // Close the member action menu
+    };
+    // --- END ADDED FUNCTION ---
+    // NEW: Handles the submission from the AssignPermissionsModal
+    const handleAssignPermissions = async (moderatorId, permissions) => {
+      // --- Allow Owner OR Mod with canAssignModerator ---
+        if (!isOwner && !currentUserPermissions?.canAssignModerator) {
+             alert("You don't have permission to assign moderators.");
+             throw new Error("Unauthorized."); // Prevent submission
+        }
+        if (!community) throw new Error("Community not loaded.");
+        // --- End Permission Check ---
+
         try {
-            const userDocRef = doc(db, 'users', memberToPromote.id);
             const communityDocRef = doc(db, 'communities', communityId);
-            // Add communityId to the user's moderator list
-            await updateDoc(userDocRef, { moderatorInCommunitiesIDs: arrayUnion(communityId) });
-            // Add the user's ID to the community's moderator list
-            await updateDoc(communityDocRef, { moderatorIds: arrayUnion(memberToPromote.id) });
-        } catch(err) {
-            console.error("Error promoting member:", err);
-            alert("Failed to promote member. Please try again.");
+            const userDocRef = doc(db, 'users', moderatorId);
+
+            // Update the community document with the new moderator's permissions
+            // Use dot notation to set the nested object field
+            await updateDoc(communityDocRef, {
+                [`moderators.${moderatorId}`]: permissions
+            });
+
+            // Also update the user's list of moderated communities (optional but good practice)
+            await updateDoc(userDocRef, {
+                moderatorInCommunitiesIDs: arrayUnion(communityId)
+            });
+
+            console.log("Permissions assigned successfully for", moderatorId);
+            // The modal will close itself on success via its own logic
+
+        } catch (err) {
+            console.error("Error assigning permissions:", err);
+            // Re-throw the error so the modal can catch it and display an alert
+            throw err;
         }
     };
 
@@ -180,8 +287,12 @@ const CommunityRightSidebar = () => {
             const communityDocRef = doc(db, 'communities', communityId);
             // Remove communityId from the user's moderator list
             await updateDoc(userDocRef, { moderatorInCommunitiesIDs: arrayRemove(communityId) });
-            // Remove the user's ID from the community's moderator list
-            await updateDoc(communityDocRef, { moderatorIds: arrayRemove(memberToDemote.id) });
+           //Modification start
+            // Remove the user's entry from the community's 'moderators' object
+            await updateDoc(communityDocRef, {
+                 [`moderators.${memberToDemote.id}`]: deleteField()
+            });
+            //modification end
         } catch(err) {
             console.error("Error demoting moderator:", err);
             alert("Failed to demote moderator. Please try again.");
@@ -212,12 +323,13 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
         : descriptionText;
 
     return (
+        <>
         <aside className="w-80 sticky top-16 h-[calc(100vh-4rem)] p-4 hidden lg:block overflow-y-auto scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-transparent hover:scrollbar-thumb-gray-500">
             <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 mb-4 border border-white/10">
                 {/* About Community Section */}
                 <div className="flex items-center justify-between">
                     <h2 className="font-bold text-gray-200 text-lg mb-3">About Community</h2>
-                    {isOwner && (<button onClick={handleEditClick} className="text-gray-400 hover:text-white"><Edit size={16} /></button>)}
+                        {isOwner && (<button onClick={handleEditClick} className="text-gray-400 hover:text-white"><Edit size={16} /></button>)}
                 </div>
                 <h3 className="font-bold text-gray-200 text-xl">{community.communityName}</h3>
                 {createdByText && <p className="text-xs text-gray-500 mb-2">{createdByText}</p>}
@@ -230,17 +342,33 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                 </div>
 
                 {/* Moderator Tools Section */}
-                {isModerator && (
-                    <div className="mt-4 pt-4 border-t border-gray-700 space-y-2">
-                        <button onClick={() => navigate(`/app/community/${communityId}/review`)} className="w-full bg-purple-600/20 text-purple-300 font-semibold py-2 px-4 rounded-lg hover:bg-purple-600/30">Review Reported Posts</button>
-                        <button onClick={() => navigate(`/app/community/${communityId}/review-comments`)} className="w-full bg-purple-600/20 text-purple-300 font-semibold py-2 px-4 rounded-lg hover:bg-purple-600/30">Review Reported Comments</button>
-                    </div>
-                )}
+              {(isOwner || currentUserPermissions?.canReviewPosts || currentUserPermissions?.canReviewComments) && (
+              <div className="mt-4 pt-4 border-t border-gray-700 space-y-2">
+                  {/* Show Review Posts button if owner OR has canReviewPosts permission */}
+                  {(isOwner || currentUserPermissions?.canReviewPosts) && (
+                      <button
+                          onClick={() => navigate(`/app/community/${communityId}/review`)}
+                          className="w-full bg-purple-600/20 text-purple-300 font-semibold py-2 px-4 rounded-lg hover:bg-purple-600/30"
+                      >
+                          Review Reported Posts
+                      </button>
+                  )}
+                  {/* Show Review Comments button if owner OR has canReviewComments permission */}
+                  {(isOwner || currentUserPermissions?.canReviewComments) && (
+                      <button
+                          onClick={() => navigate(`/app/community/${communityId}/review-comments`)}
+                          className="w-full bg-purple-600/20 text-purple-300 font-semibold py-2 px-4 rounded-lg hover:bg-purple-600/30"
+                      >
+                          Review Reported Comments
+                      </button>
+                  )}
+              </div>
+          )}
                 
                 {/* Community Members Dropdown */}
-                {members.length > 0 && (
-                    <div className="mt-4 border-t border-gray-700 pt-4">
-                        <button className="flex justify-between items-center w-full" onClick={() => setIsMembersOpen(!isMembersOpen)}>
+                {isModerator && members.length > 0 && ( 
+                          <div className="mt-4 border-t border-gray-700 pt-4">
+                              <button className="flex justify-between items-center w-full" onClick={() => setIsMembersOpen(!isMembersOpen)}>
                             <h4 className="font-bold text-gray-200 text-md">Community Members</h4>
                             <ChevronDown size={20} className={`text-gray-400 transition-transform ${isMembersOpen ? 'rotate-180' : ''}`} />
                         </button>
@@ -248,12 +376,15 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                             <div className="mt-3 animate-in fade-in duration-300 space-y-2">
                                 {members.map((member) => {
                                     const isMemberOwner = member.id === community.ownerId;
-                                    const isMemberModerator = community.moderatorIds?.includes(member.id);
+                                   // --- MODIFICATION: Check moderators object ---
+                                    const isMemberModerator = !!community?.moderators?.[member.id];
+                                    // --- END MODIFICATION ---
                                     
-                                    const canManage = 
-                                        (isOwner && !isMemberOwner) || 
-                                        (isModerator && !isOwner && !isMemberOwner && !isMemberModerator);
-
+                                   const canManagePermissions = (isOwner || currentUserPermissions?.canAssignModerator) && !isMemberOwner;
+                                        // Check if current user can remove this member
+                                        const canRemoveThisMember = (isOwner || currentUserPermissions?.canRemoveMember) && !isMemberOwner && member.id !== currentUser.uid; // Cannot remove self
+                                        // Determine if the menu should be shown at all
+                                        const showMenuTrigger = canManagePermissions || canRemoveThisMember;
                                     return (
                                         <div key={member.id} className="flex justify-between items-center text-sm text-gray-300 group">
                                             <div className='flex items-center gap-2'>
@@ -262,40 +393,52 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                                                 {isMemberModerator && !isMemberOwner && <span className='text-xs font-semibold text-cyan-400'>(Moderator)</span>}
                                             </div>
 
-                                            <div className="relative">
-                                                {canManage && (
-                                                    <button onClick={() => setMemberMenuOpen(memberMenuOpen === member.id ? null : member.id)} className="text-gray-500 hover:text-white">
-                                                        <MoreVertical size={16}/>
-                                                    </button>
-                                                )}
-
-                                                {memberMenuOpen === member.id && (
-                                                    <div className="absolute right-0 mt-2 w-max bg-slate-900 border border-gray-700 rounded-md shadow-lg z-10 p-1">
-                                                        {isOwner && !isMemberOwner && (
-                                                            isMemberModerator ? (
-                                                                <button onClick={() => handleDemoteModerator(member)} className="block w-full text-left px-3 py-1.5 text-sm text-gray-300 hover:bg-slate-700 rounded">
-                                                                    Demote to Member
-                                                                </button>
-                                                            ) : (
-                                                                <button onClick={() => handlePromoteToModerator(member)} className="block w-full text-left px-3 py-1.5 text-sm text-gray-300 hover:bg-slate-700 rounded">
-                                                                    Promote to Moderator
-                                                                </button>
-                                                            )
-                                                        )}
-                                                        <button onClick={() => handleRemoveMember(member)} className="block w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-slate-700 rounded">
-                                                            Remove Member
+                                           <div className="relative">
+                                                    {showMenuTrigger && (
+                                                        <button onClick={() => setMemberMenuOpen(memberMenuOpen === member.id ? null : member.id)} className="text-gray-500 hover:text-white">
+                                                            <MoreVertical size={16}/>
                                                         </button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
-                )}
+                                                    )}
 
+                                                    {memberMenuOpen === member.id && (
+                                                        <div className="absolute right-0 mt-2 w-max bg-slate-900 border border-gray-700 rounded-md shadow-lg z-10 p-1">
+                                                            {/* Manage Permissions (Promote/Edit/Demote) */}
+                                                            {canManagePermissions && (
+                                                                isMemberModerator ? (
+                                                                    <>
+                                                                        <button onClick={() => handleOpenEditModal(member)} className="block w-full text-left px-3 py-1.5 text-sm text-gray-300 hover:bg-slate-700 rounded">
+                                                                            Edit Permissions
+                                                                        </button>
+                                                                        {/* Only Owner can Demote */}
+                                                                        {isOwner && (
+                                                                         <button onClick={() => handleDemoteModerator(member)} className="block w-full text-left px-3 py-1.5 text-sm text-gray-300 hover:bg-slate-700 rounded">
+                                                                            Demote to Member
+                                                                         </button>
+                                                                        )}
+                                                                    </>
+                                                                ) : (
+                                                                    <button onClick={() => handleOpenAssignModal(member)} className="block w-full text-left px-3 py-1.5 text-sm text-gray-300 hover:bg-slate-700 rounded">
+                                                                        Promote to Moderator
+                                                                    </button>
+                                                                )
+                                                            )}
+                                                            {/* Remove Member */}
+                                                            {canRemoveThisMember && (
+                                                                <button onClick={() => handleRemoveMember(member)} className="block w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-slate-700 rounded">
+                                                                    Remove Member
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {/* --- END Community Members --- */}
                 {/* Community Rules Dropdown */}
                 {community.rules?.length > 0 && (
                     <div className="mt-4 border-t border-gray-700 pt-4">
@@ -314,23 +457,54 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                 )}
                 
                 {/* Moderators Dropdown */}
-                {moderatorUsernames.length > 0 && (
+                {moderatorDetails.length > 0 && (
                     <div className="mt-4 border-t border-gray-700 pt-4">
                         <button className="flex justify-between items-center w-full focus:outline-none" onClick={() => setIsModeratorsOpen(!isModeratorsOpen)}>
                             <h4 className="font-bold text-gray-200 text-md">Moderators</h4>
                             <ChevronDown size={20} className={`text-gray-400 transition-transform ${isModeratorsOpen ? 'rotate-180' : ''}`} />
                         </button>
-                        {isModeratorsOpen && (
-                             <div className="mt-2 text-sm text-gray-400">
-                               {/*} <p>m/{ownerUsername} (Owner)</p>*/}
-                                {moderatorUsernames.map((username, idx) => (
-                                    <p key={idx}>m/{username}</p>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                )}
-            </div>
+                       {isModeratorsOpen && (
+                                <div className="mt-2 text-sm text-gray-400 space-y-1">
+                                    {moderatorDetails.map((mod) => (
+                                        <div key={mod.id}>
+                                            <div className="flex items-center justify-between">
+                                               <span>
+                                                   m/{mod.username} {mod.id === community.ownerId ? <span className='text-xs font-bold text-purple-400'>(Owner)</span> : ''}
+                                                </span>
+                                                {/* View Permissions Button (Owner viewing others) */}
+                                                {isOwner && mod.id !== currentUser.uid && (
+                                                    <button
+                                                       onClick={() => setViewPermissionsFor(viewPermissionsFor === mod.id ? null : mod.id)}
+                                                       className={`p-1 rounded-full hover:bg-slate-700 ${viewPermissionsFor === mod.id ? 'text-purple-300' : 'text-gray-500'}`}
+                                                       title="View Permissions"
+                                                    >
+                                                        <Eye size={14}/>
+                                                    </button>
+                                                )}
+                                            </div>
+                                            {/* Permissions List (conditionally rendered) */}
+                                            {isOwner && viewPermissionsFor === mod.id && mod.permissions && (
+                                                <ul className="list-disc list-inside ml-4 mt-1 text-xs text-gray-500 bg-slate-900/50 p-2 rounded border border-slate-700">
+                                                    {Object.entries(mod.permissions)
+                                                        .filter(([_, value]) => value === true) // Only show granted permissions
+                                                        .map(([key, _]) => ( // Use _ for unused value variable
+                                                             <li key={key}>{PERMISSION_LABELS[key] || key}</li>
+                                                    ))}
+                                                    {/* Check if ALL permissions are false */}
+                                                    {Object.values(mod.permissions).every(v => v === false) && (
+                                                        <li>No specific permissions assigned.</li>
+                                                    )}
+                                                </ul>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {/* --- END Moderators --- */}
+
+                </div> {/* End About Community div */}
             
               {/* Study Group */}
         <div className="bg-slate-800/50 backdrop-blur-lg rounded-lg p-4 mb-4 border border-white/10">
@@ -358,6 +532,18 @@ const handleJoinStudyGroup = () => navigate(`/app/community/${communityId}/study
                 <p className="mt-4">EduConnect © 2024. All rights reserved.</p>
             </div>
         </aside>
+        {/* --- ADD THIS MODAL RENDERING --- */}
+        <AssignPermissionsModal
+           isOpen={isAssignModalOpen}
+                onClose={() => { setIsAssignModalOpen(false); setMemberToManage(null);}} // Clear member on close
+                member={memberToManage} // Use correct state
+                communityName={community?.communityName || ''}
+                onSubmit={handleAssignPermissions}
+                // Pass initial permissions based on memberToManage
+                initialPermissions={memberToManage ? community?.moderators?.[memberToManage.id] : null}
+            />
+        {/* --- END ADDED MODAL --- */}
+      </>  
     );
     
 };

@@ -12,8 +12,8 @@ import {
     increment,
   setDoc,         // NEW: Import setDoc
   deleteDoc,      // NEW: Import deleteDoc
-  serverTimestamp // NEW: Import serverTimestamp
-
+  serverTimestamp, // NEW: Import serverTimestamp
+  deleteField
 } from 'firebase/firestore';
 import { Users, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -57,6 +57,15 @@ const CommunityCard = ({ community }) => {
         await updateDoc(communityDocRef, { numMembers: increment(-1) });
         // NEW: Delete the community member document
         await deleteDoc(communityMemberRef);
+
+        if (community?.moderators?.[currentUser.uid]) {
+          await updateDoc(communityDocRef, {
+            [`moderators.${currentUser.uid}`]: deleteField()
+          });
+          await updateDoc(userDocRef, {
+            moderatorInCommunitiesIDs: arrayRemove(community.id)
+          });
+        }
         setIsJoined(false);
       } else {
         // --- JOIN LOGIC ---

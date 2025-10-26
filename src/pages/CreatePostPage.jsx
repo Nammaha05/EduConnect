@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import { ImagePlus, LoaderCircle, X } from 'lucide-react';
 import TagSelectorModal from '../components/TagSelectorModal';
-
+import Toast from '../components/Toast.jsx'; // <-- ADD TOAST IMPORT
 const CreatePostPage = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
@@ -40,6 +40,8 @@ const CreatePostPage = () => {
   const [imagePreview, setImagePreview] = useState('');
   const imageInputRef = useRef(null);
 
+  const [toast, setToast] = useState({ isOpen: false, message: '', type: 'info' }); // <-- ADD TOAST STATE
+    const [userJoinedCommunityIds, setUserJoinedCommunityIds] = useState([]);
   // Effect for fetching general form data (communities, tags)
   useEffect(() => {
     if (!currentUser) return;
@@ -52,12 +54,15 @@ const CreatePostPage = () => {
           const userData = userDocSnap.data();
           setUserDisplayName(userData.displayName || 'Anonymous');
           const communityIds = userData.joinedCommunitiesIDs || [];
+          setUserJoinedCommunityIds(communityIds); // Store just the IDs
           if (communityIds.length > 0) {
             const communityPromises = communityIds.map((id) => getDoc(doc(db, 'communities', id)));
             const communityDocs = await Promise.all(communityPromises);
             const communities = communityDocs.filter((d) => d.exists()).map((d) => ({ id: d.id, ...d.data() }));
             setJoinedCommunities(communities);
-          }
+          } else {
+                         setJoinedCommunities([]); // Ensure it's empty if no IDs
+                    }
         }
         const tagsCollectionRef = collection(db, 'tags');
         const tagsSnapshot = await getDocs(tagsCollectionRef);
@@ -146,6 +151,19 @@ const CreatePostPage = () => {
       setIsLoading(false);
       return;
     }
+    // --- ADD JOIN CHECK (only for CREATE mode) ---
+        if (!isEditMode && !userJoinedCommunityIds.includes(communityId)) {
+            const selectedCommunity = joinedCommunities.find(c => c.id === communityId);
+            const communityName = selectedCommunity?.communityName || 'the selected community';
+            setToast({
+                isOpen: true,
+                message: `Join ${communityName} to post`,
+                type: 'error',
+            });
+            setIsLoading(false); // Stop loading
+            return; // Stop submission
+        }
+        // --- END JOIN CHECK ---
     try {
       let imageUrl = imagePreview;
       if (imageFile) {
@@ -197,7 +215,7 @@ const CreatePostPage = () => {
       console.error('Post submission error:', err);
       setError(`Failed to submit post: ${err.message}`);
     } finally {
-      setIsLoading(false);
+      if (!success) setIsLoading(false);
     }
   };
 
@@ -283,7 +301,7 @@ const CreatePostPage = () => {
             </div>
             <div className="flex justify-end gap-4 pt-4">
               <button type="button" onClick={() => navigate(-1)} className="bg-gray-700 text-white font-semibold py-2 px-6 rounded-lg hover:bg-gray-600">Cancel</button>
-              <button type="submit" disabled={isLoading} className="bg-purple-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-purple-700 flex items-center justify-center disabled:opacity-50">
+              <button type="submit" disabled={isLoading || success} className="bg-purple-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-purple-700 flex items-center justify-center disabled:opacity-50">
                 {isLoading && <LoaderCircle className="animate-spin mr-2" />}
                 {isLoading ? (isEditMode ? 'Saving...' : 'Posting...') : (isEditMode ? 'Save Changes' : 'Post')}
               </button>
@@ -299,6 +317,16 @@ const CreatePostPage = () => {
         selectedTags={selectedTags}
         onTagSelect={setSelectedTags}
       />
+      {/* --- ADD TOAST RENDERING --- */}
+            {toast.isOpen && (
+                <Toast
+                    message={toast.message}
+                    type={toast.type}
+                    mode="notify" // Use notify mode
+                    cancelText="OK" // Set button text
+                    onCancel={() => setToast({ isOpen: false, message: '', type: 'info' })} // Action to close toast
+                />
+            )}
     </>
   );
 };

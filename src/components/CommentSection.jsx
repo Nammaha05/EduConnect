@@ -23,7 +23,7 @@ import {
 import CommentCard from "./CommentCard";
 import CommentForm from "./CommentForm";
 
-export default function CommentSection({ postId,communityId,  onReportRequest }) {
+export default function CommentSection({ postId,communityId,  onReportRequest, currentUserPermissions, isJoined }) {
   const { currentUser } = useAuth();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -310,6 +310,8 @@ export default function CommentSection({ postId,communityId,  onReportRequest })
           depth={depth}
           isCollapsed={collapsedComments.has(comment.id)}
           onToggleCollapse={() => handleToggleCollapse(comment.id)}
+          isJoined={isJoined} // <-- PASS PROP DOWN
+          currentUserPermissions={currentUserPermissions} // <-- PASS PROP DOWN
         />
         {comment.replies &&
           comment.replies.length > 0 &&
@@ -343,7 +345,7 @@ export default function CommentSection({ postId,communityId,  onReportRequest })
         </div>
       </div>
 
-      <CommentForm onSubmit={(content) => handleCreateComment(content)} />
+      <CommentForm onSubmit={(content) => handleCreateComment(content)}  isJoined={isJoined} />
 
       {loading && (
         <div className="mt-4 space-y-4 animate-pulse">

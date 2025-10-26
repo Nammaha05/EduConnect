@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Check, X, AlertTriangle, Info } from 'lucide-react';
 
-const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Confirm', cancelText = 'Cancel' }) => {
+const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Confirm', cancelText = 'Cancel',  mode = 'confirm'}) => {
   const handleConfirm = () => {
     onConfirm?.();
   };
@@ -13,6 +13,7 @@ const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Con
   const getIcon = () => {
     switch (type) {
       case 'success':
+        case 'notification': // Use check for general notifications too
         return <Check className="w-5 h-5 text-green-400" />;
       case 'error':
         return <X className="w-5 h-5 text-red-400" />;
@@ -55,12 +56,14 @@ const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Con
 
           {hasActions && (
             <div className="flex items-center justify-end space-x-3 mt-6">
-              <button
-                onClick={handleCancel}
-                className="px-4 py-2 text-sm text-gray-300 hover:text-gray-100 transition-colors rounded-md hover:bg-slate-700/50"
-              >
-                {cancelText}
-              </button>
+              {mode === 'confirm' ? (
+              <>
+                <button
+                    onClick={handleCancel}
+                    className="px-4 py-2 text-sm text-gray-300 hover:text-gray-100 transition-colors rounded-md hover:bg-slate-700/50"
+                  >
+                    {cancelText}
+                  </button>
               <button
                 onClick={handleConfirm}
                 className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
@@ -71,7 +74,16 @@ const Toast = ({ message, type = 'info', onConfirm, onCancel, confirmText = 'Con
               >
                 {confirmText}
               </button>
-            </div>
+              </>
+            ) : ( // 'notify' mode only has one 'OK' button
+              <button
+                onClick={handleCancel} // Calls onCancel, which acts as 'onClose'
+                className="px-4 py-2 text-sm font-medium rounded-md transition-colors bg-indigo-600 hover:bg-indigo-500 text-white"
+              >
+                {cancelText || 'OK'} {/* Default to OK if cancelText isn't provided */}
+              </button>
+            )}
+          </div>
           )}
         </div>
       </div>

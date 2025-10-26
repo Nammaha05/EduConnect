@@ -13,6 +13,7 @@ import { Flag } from "lucide-react";
 import CommentForm from './CommentForm';
 
 export default function CommentCard({
+  isJoined,
   comment,
   onReply,
   onEdit,
@@ -21,22 +22,24 @@ export default function CommentCard({
   onReportRequest,
   depth = 0,
   isCollapsed = false,
-  onToggleCollapse
+  onToggleCollapse,
+  currentUserPermissions // <-- ACCEPT PROP
+  
 }) {
   const { currentUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(comment.content);
   const [showReplyForm, setShowReplyForm] = useState(false);
-  const [showReportMenu, setShowReportMenu] = useState(false);
-  const reportMenuRef = useRef(null);
+  //const [showReportMenu, setShowReportMenu] = useState(false);
+ // const reportMenuRef = useRef(null);
 
   const userVote = comment.upvoters?.includes(currentUser?.uid) ? 1
     : comment.downvoters?.includes(currentUser?.uid) ? -1 : 0;
 
   // Create two separate variables for each report type
   const hasReportedComment = !!comment.reports?.[currentUser?.uid];
-  const hasReportedAuthor = !!comment.authorReports?.[currentUser?.uid];
-
+ // const hasReportedAuthor = !!comment.authorReports?.[currentUser?.uid];
+/*
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (reportMenuRef.current && !reportMenuRef.current.contains(event.target)) {
@@ -46,7 +49,7 @@ export default function CommentCard({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
+*/
   // ... (all other handler functions like formatTime, handleVote, etc. remain the same)
   const formatTime = (timestamp) => {
     if (!timestamp) return "Just now";
@@ -70,8 +73,21 @@ export default function CommentCard({
   const handleEdit = async () => { if (!onEdit) return; if (editContent.trim() && editContent !== comment.content) { await onEdit(comment.id, editContent.trim()); } setIsEditing(false); };
   const handleDelete = async () => { if (!onDelete) return; if (window.confirm('Are you sure you want to delete this comment?')) { await onDelete(comment.id); } };
   const handleReply = (replyContent) => { if (!onReply) return; onReply(comment.id, replyContent); setShowReplyForm(false); };
-
-  const canModify = currentUser && currentUser.uid === comment.authorId;
+const isAuthor = currentUser && currentUser.uid === comment.authorId;
+const handleReportComment = () => {
+    // Check for all conditions before firing
+    if (hasReportedComment || !currentUser || !isJoined) return;
+      // Call the onReportRequest prop with only the comment info
+    onReportRequest({
+      type: 'comment',
+      id: comment.id,
+      authorId: comment.authorId
+    }); };
+//const isAuthor = currentUser && currentUser.uid === comment.authorId;
+  const canEditComment = isAuthor && isJoined; // Must be author AND joined
+  const canDeleteComment = isJoined && (isAuthor || currentUserPermissions?.canDeleteComments);
+  // --- END UPDATE --- // Only author can edit
+ // const canModify = currentUser && currentUser.uid === comment.authorId;
   const netVotes = (comment.upvotes || 0) - (comment.downvotes || 0);
   const indentStyle = { marginLeft: Math.min(depth, 6) * 20 };
 
@@ -117,39 +133,31 @@ export default function CommentCard({
                 <div className="flex items-center gap-1"><button onClick={() => handleVote('up')} className={`p-1 rounded ${userVote === 1 ? "text-green-500" : "text-gray-400 hover:text-green-500"}`}><ArrowBigUpIcon /></button><span className={`text-xs font-medium ${netVotes > 0 ? "text-green-500" : netVotes < 0 ? "text-red-500" : "text-gray-400"}`}>{netVotes}</span><button onClick={() => handleVote('down')} className={`p-1 rounded ${userVote === -1 ? "text-red-500" : "text-gray-400 hover:text-red-500"}`}><ArrowBigDownIcon /></button></div>
                 <button onClick={() => setShowReplyForm(!showReplyForm)} className="flex items-center gap-1 text-gray-400 hover:text-white"><MessageSquareIcon /><span>Reply</span></button>
 
-                {canModify && (
-                  <>
+              {/* Edit Button */}
+                {canEditComment && (
                     <button onClick={() => setIsEditing(true)} className="flex items-center gap-1 text-gray-400 hover:text-white"><EditIcon /><span>Edit</span></button>
+                )}
+
+                {/* Delete Button */}
+                {canDeleteComment && (
                     <button onClick={handleDelete} className="flex items-center gap-1 text-gray-400 hover:text-red-400"><TrashIcon /><span>Delete</span></button>
-                  </>
                 )}
                 
-                {!canModify && currentUser && (
-                  <div className="relative" ref={reportMenuRef}>
-                    <button onClick={() => setShowReportMenu(!showReportMenu)} className="flex items-center gap-1 text-gray-400 hover:text-white">
+                {/* Report Button (Now a single button) */}
+                {!isAuthor && currentUser && isJoined && (
+                    <button
+                      onClick={handleReportComment} // Use new handler
+                      disabled={hasReportedComment} // Disable if already reported
+                      className={`flex items-center gap-1 text-gray-400 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed ${
+                        hasReportedComment ? 'text-red-500 hover:text-red-500' : ''
+                      }`}
+                      title={hasReportedComment ? "Comment Reported" : "Report Comment"}
+                    >
                       <Flag size={16} />
-                      <span>Report</span>
+                      <span>{hasReportedComment ? 'Reported' : 'Report'}</span>
                     </button>
-                    {showReportMenu && (
-                      <div className="absolute top-full mt-2 w-48 bg-gray-800 border border-gray-700 rounded-md shadow-lg z-10">
-                        <button
-                          onClick={() => { onReportRequest({ type: 'comment', id: comment.id, authorId: comment.authorId }); setShowReportMenu(false); }}
-                          disabled={hasReportedComment}
-                          className="block w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {hasReportedComment ? 'Comment Reported' : 'Report comment'}
-                        </button>
-                        <button
-                          onClick={() => { onReportRequest({ type: 'user', authorId: comment.authorId, commentId: comment.id }); setShowReportMenu(false); }}
-                          disabled={hasReportedAuthor}
-                          className="block w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {hasReportedAuthor ? 'User Reported' : 'Report user'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
                 )}
+                {/* --- END UPDATED ACTION BUTTONS --- */}  
               </div>
             )}
             {showReplyForm && <div className="mt-2"><CommentForm onSubmit={handleReply} onCancel={() => setShowReplyForm(false)} placeholder={`Reply to u/${comment.authorName}...`} submitText="Reply" /></div>}

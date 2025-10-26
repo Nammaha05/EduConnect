@@ -21,8 +21,9 @@ import {
   ArrowBigUpIcon,
   ArrowBigDownIcon,
   MessageSquareIcon,
+  TrashIcon
 } from "../icons/index.jsx";
-import { Flag, ArrowLeft, FilePenLine, Trash2 } from "lucide-react";
+import { Flag, ArrowLeft, FilePenLine } from "lucide-react";
 import ImageViewer from "../components/ImageViewer";
 import CommentSection from "../components/CommentSection";
 import SkeletonPostPage from "../components/SkeletonPostPage";
@@ -43,7 +44,8 @@ export default function PostPage() {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isReportModalOpen1, setIsReportModalOpen1] = useState(false);
   const [reportingTarget, setReportingTarget] = useState(null);
-
+const [isJoined, setIsJoined] = useState(false); // <-- ADD THIS
+  const [currentUserPermissions, setCurrentUserPermissions] = useState(null);
   useEffect(() => {
     if (!postId) {
       setIsLoading(false);
@@ -55,24 +57,57 @@ export default function PostPage() {
       async (postSnap) => {
         if (!postSnap.exists() || postSnap.data().isDeleted) {
           setPost(null);
+          setCurrentUserPermissions(null); // Reset permissions
+          setIsJoined(false); // Reset join status
           setIsLoading(false);
           return;
         }
         const postData = { id: postSnap.id, ...postSnap.data() };
         setPost(postData);
+        // --- FETCH COMMUNITY & PERMISSIONS ---
         if (postData.communityId) {
           const communityRef = doc(db, "communities", postData.communityId);
           const communitySnap = await getDoc(communityRef);
           if (communitySnap.exists()) {
             const communityData = { id: communitySnap.id, ...communitySnap.data() };
-            setCommunity(communityData);
+            // setCommunity(communityData); // Only if needed elsewhere
+
             if (currentUser) {
-              const isUserOwner = communityData.ownerId === currentUser.uid;
-              const isUserModerator = communityData.moderatorIds?.includes(currentUser.uid);
-              setIsModerator(isUserOwner || isUserModerator);
+              // Check Permissions
+              if (communityData.ownerId === currentUser.uid) {
+                setCurrentUserPermissions(communityData.moderators?.[currentUser.uid] || { /* Default owner perms */
+                    canDeletePosts: true, canDeleteComments: true, canReviewPosts: true,
+                    canReviewComments: true, canAssignModerator: true, canRemoveMember: true,
+                    canBanMember: true, canEditCommunity: true
+                });
+              } else if (communityData.moderators && communityData.moderators[currentUser.uid]) {
+                setCurrentUserPermissions(communityData.moderators[currentUser.uid]);
+              } else {
+                setCurrentUserPermissions(null);
+              }
+
+              // Check Join Status (needed for reporting)
+              const userDocRef = doc(db, "users", currentUser.uid);
+              const userDocSnap = await getDoc(userDocRef);
+              if (userDocSnap.exists()) {
+                setIsJoined(userDocSnap.data().joinedCommunitiesIDs?.includes(communityData.id) || false);
+              } else {
+                 setIsJoined(false);
+              }
+
+            } else { // No current user
+              setCurrentUserPermissions(null);
+              setIsJoined(false);
             }
+          } else { // Community doesn't exist
+             setCurrentUserPermissions(null);
+             setIsJoined(false);
           }
+        } else { // Post has no community ID
+           setCurrentUserPermissions(null);
+           setIsJoined(false);
         }
+        // --- END FETCH COMMUNITY & PERMISSIONS ---
         if (currentUser) {
           const voteStatus = postData.voters?.[currentUser.uid] || 0;
           setUserVote(voteStatus);
@@ -83,6 +118,8 @@ export default function PostPage() {
       },
       (error) => {
         console.error("Error listening to post:", error);
+        setCurrentUserPermissions(null); // Reset on error
+        setIsJoined(false); // Reset on error
         setIsLoading(false);
       }
     );
@@ -91,7 +128,15 @@ export default function PostPage() {
 
   // --- Delete handler ---
   const handleDelete = async () => {
-    if (!currentUser || !post || currentUser.uid !== post.authorId) return;
+    if (!currentUser || !post) return;
+
+    // Check if user is author OR has delete permission
+    const canDelete = post.authorId === currentUser.uid || currentUserPermissions?.canDeletePosts;
+
+    if (!canDelete) {
+        console.warn("User does not have permission to delete this post.");
+        return; // Exit if no permission
+    }
 
     if (
       window.confirm(
@@ -102,10 +147,14 @@ export default function PostPage() {
         const postRef = doc(db, "posts", post.id);
         await updateDoc(postRef, { isDeleted: true });
 
-        const communityRef = doc(db, "communities", post.communityId);
-        await updateDoc(communityRef, { numPosts: increment(-1) });
-
-        navigate(`/app/community/${post.communityId}`);
+        // Decrement post count only if communityId exists
+        if (post.communityId) {
+            const communityRef = doc(db, "communities", post.communityId);
+            await updateDoc(communityRef, { numPosts: increment(-1) });
+            navigate(`/app/community/${post.communityId}`); // Navigate back to community
+        } else {
+             navigate('/app'); // Navigate to home if no community context
+        }
       } catch (err) {
         console.error("Error deleting post:", err);
         alert("Failed to delete post.");
@@ -284,7 +333,7 @@ export default function PostPage() {
 
   const hasReported = post.reports?.[currentUser?.uid] || false;
   const isAuthor = currentUser?.uid === post?.authorId;
-  const canDelete = isAuthor || isModerator;
+  //const canDelete = isAuthor || isModerator;
 
   return (
     <div className="w-full">
@@ -350,43 +399,54 @@ export default function PostPage() {
               <span>{post.commentsCount || 0} Comments</span>
             </div>
             {isAuthor && (
-              <>
-                <button
-                  onClick={() => navigate(`/app/edit-post/${post.id}`)}
-                  className="flex items-center gap-2 text-sm text-gray-400 hover:text-white"
-                >
-                  <FilePenLine size={18} />
-                  <span className="font-medium">Edit</span>
-                </button>
-                <button
-                  onClick={handleDelete}
-                  className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300"
-                >
-                  <Trash2 size={18} />
-                  <span className="font-medium">Delete</span>
-                </button>
-              </>
+              <button
+                onClick={() => navigate(`/app/edit-post/${post.id}`)}
+                className="flex items-center gap-2 text-sm text-gray-400 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={!isJoined} // Disable if not joined
+                title={!isJoined ? "Join community to edit" : "Edit Post"}
+              >
+                <FilePenLine size={18} />
+                <span className="font-medium">Edit</span>
+              </button>
             )}
+                {/* --- UPDATED Delete Button --- */}
+            {isJoined && (isAuthor || currentUserPermissions?.canDeletePosts) && (
+              <button
+                onClick={handleDelete}
+                className="flex items-center gap-1 text-gray-400 hover:text-red-400"
+              >
+                <TrashIcon size={18} />
+                <span className="text-sm font-medium">Delete</span>
+              </button>
+              )}
+            
+            
+            {/* --- END Delete Button --- */}
             {!isAuthor && (
               <button
                 onClick={() => setIsReportModalOpen(true)}
                 className={`flex items-center gap-2 text-sm ${
-                  hasReported ? "text-red-500" : "hover:text-red-500"
-                }`}
-                disabled={hasReported || !currentUser}
+                  hasReported ? "text-red-500" : "text-gray-400  hover:text-white"
+                }disabled:opacity-50 disabled:cursor-not-allowed`}
+                disabled={hasReported || !currentUser || !isJoined} // Add !isJoined
+                title={!isJoined ? "Join community to report" : (hasReported ? "Reported" : "Report")}
               >
                 <Flag size={18} />
                 <span className="font-medium">
-                  {hasReported ? "Reported" : "Report Post"}
+                  {hasReported ? "Reported" : "Report"}
                 </span>
               </button>
             )}
-          </div>
+            
+           </div>
         </div>
+
         <CommentSection
           postId={post.id}
           communityId={post.communityId}
           onReportRequest={openReportModal1}
+          currentUserPermissions={currentUserPermissions} // <-- PASS PROP
+        isJoined={isJoined}
         />
       </div>
       <ImageViewer
@@ -407,6 +467,7 @@ export default function PostPage() {
         currentUser={currentUser}
         onReportSubmit={handleReportSubmit}
       />
+      
     </div>
   );
 }
