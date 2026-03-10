@@ -254,7 +254,7 @@ const handleChangePassword = async () => {
               <select
                 value={selectedMic}
                 onChange={(e) => setSelectedMic(e.target.value)}
-                className="w-full bg-white/5 border border-white/20 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                className="w-full bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
               >
                 {audioDevices.microphones.map((device) => (
                   <option key={device.deviceId} value={device.deviceId}>
@@ -272,7 +272,7 @@ const handleChangePassword = async () => {
               <select
                 value={selectedSpeaker}
                 onChange={(e) => setSelectedSpeaker(e.target.value)}
-                className="w-full bg-white/5 border border-white/20 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                className="w-full bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
               >
                 {audioDevices.speakers.map((device) => (
                   <option key={device.deviceId} value={device.deviceId}>
