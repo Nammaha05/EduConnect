@@ -225,6 +225,7 @@ const CommunityCreationPage = () => {
                     moderators: {
                     [currentUser.uid]: ownerPermissions // Store permissions under the user's UID
                     },
+                    removedMembers: {},
                     numMembers: 1,
                     numPosts: 0,
                     createdAt: serverTimestamp(),
