@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
-
+import { getMessaging } from "firebase/messaging";
 // Your web app's Firebase configuration is pulled from your .env file.
 // This is the secure, professional way to handle secret keys.
 const firebaseConfig = {
@@ -24,4 +24,4 @@ export const storage = getStorage(app);
 
 // ✅ Export helpers properly
 export { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp };
-
+//BKLM4k5lAAot1RCGpY6VfKy2-1Jz88ICmNbj-W9R8YKbuaKTnh2rjJ2DaHhNyteC5P8ByfTpjl_lVyQkFW0AS2U
